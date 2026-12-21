@@ -1,0 +1,6 @@
+work/
+dev/
+*.p12
+*.jks
+*.idsig
+node_modules/
