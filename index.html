@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090c14"><meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lumo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Lumo · Пульт Philips</title>
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css">
+</head><body>
+<div class="shell">
+<header><div class="brand"><img src="icon.svg" width="36" height="36" alt="">Lumo</div><button id="link" data-do="connect"><i></i><span>Подключить ТВ</span><b data-i="next"></b></button></header>
+<main>
+<section id="remote">
+<div class="device"><div><small id="model">PHILIPS · ANDROID TV</small><h1>Гостиная</h1></div><button class="power" aria-label="Режим ожидания" data-do="power" data-i="power"></button></div>
+<div class="mode"><button class="selected" data-do="arrows">Кнопки</button><button data-do="touch">Тачпад</button></div>
+<div class="middle">
+<div class="rock"><button aria-label="Громче" data-key="VolumeUp" data-i="plus"></button><button aria-label="Выключить или вернуть звук" data-key="Mute"><b data-i="sound"></b><span id="vol"></span></button><button aria-label="Тише" data-key="VolumeDown" data-i="minus"></button></div>
+<div id="pad"><div id="disc"><button data-key="CursorUp" aria-label="Вверх" data-i="up"></button><button data-key="CursorLeft" aria-label="Влево" data-i="prev"></button><button data-key="CursorRight" aria-label="Вправо" data-i="next"></button><button data-key="CursorDown" aria-label="Вниз" data-i="down"></button><button data-key="Confirm">OK</button></div>
+<button id="touch" hidden aria-label="Смахните для перемещения, нажмите для выбора"><b data-i="finger"></b>Касание для OK</button></div>
+<div class="rock"><button aria-label="Канал вверх" data-key="ChannelStepUp" data-i="plus"></button><button aria-label="Выбрать канал" data-do="digits">CH</button><button aria-label="Канал вниз" data-key="ChannelStepDown" data-i="minus"></button></div>
+</div>
+<div class="row"><button data-key="Back" aria-label="Назад" data-i="back"></button><button data-key="Home" aria-label="Домой" data-i="home"></button><button data-do="keyboard" aria-label="Клавиатура" data-i="keyboard"></button></div>
+<div class="media"><button data-key="Source" aria-label="Источники" data-i="input"></button><button data-key="Rewind" aria-label="Перемотка назад" data-i="rewind"></button><button data-key="PlayPause" aria-label="Воспроизвести или поставить на паузу" data-i="play"></button><button data-key="FastForward" aria-label="Перемотка вперёд" data-i="forward"></button><button data-do="more" aria-label="Другие команды" data-i="more"></button></div>
+</section>
+<section id="light" hidden>
+<small>PHILIPS · 3 СТОРОНЫ</small><h1>Ambilight</h1>
+<div id="tv"><div></div></div>
+<div class="grid" id="styles"></div>
+<div class="card"><label for="paint">Свой цвет <input id="paint" type="color" value="#42d2f6"></label><label for="intensity">Яркость цвета <output id="pct">80%</output></label><input id="intensity" type="range" min="1" value="80" max="100"><button class="primary" data-do="color">Применить цвет</button></div>
+<p>Режимы зависят от прошивки Philips. Для управления нужен PIN телевизора.</p></section>
+<section id="cast" hidden><small>ВИДЕО И ЗВУК</small><h1>Трансляция</h1>
+<div class="card"><b data-i="cast"></b><h2>Видео по ссылке</h2><p>Вставь прямую HTTPS-ссылку на MP4 или HLS. Видео откроется в Lumo на телевизоре. Страницы онлайн-кинотеатров и потоки с защитой не поддерживаются.</p>
+<input id="url" type="url" autocomplete="off" placeholder="https://…/video.mp4" aria-label="Ссылка на видео">
+<button data-do="send" class="primary">Открыть на ТВ</button><div class="media"><button data-key="Rewind" aria-label="Назад на 10 секунд" data-i="rewind"></button><button data-key="PlayPause" aria-label="Пауза или воспроизведение" data-i="play"></button><button data-key="FastForward" aria-label="Вперёд на 10 секунд" data-i="forward"></button><button data-do="stop" aria-label="Остановить" data-i="stop"></button></div><p id="player"></p></div>
+<div class="card"><b data-i="mirror"></b><h2>Повтор экрана</h2><p>Экспериментальный режим через Safari 27+. Оставь Lumo открытым на ТВ. В новой вкладке разреши показ экрана. Системный звук может быть недоступен.</p><button class="secondary" data-do="mirror">Поделиться экраном</button><p id="mirrorNote" role="status"></p></div></section>
+<section id="system" hidden><small>ANDROID TV</small><h1>Телевизор</h1>
+<div class="card"><h2 id="tvModel">Philips · Гостиная</h2><p id="about">Подключись, чтобы увидеть версию Android и свободное место.</p>
+<div id="storage" hidden></div><button class="secondary" data-do="connect">Настроить подключение</button></div>
+<div class="card"><h2>Память и кэш</h2><p>Для отдельного приложения выбери «Очистить кэш» в его настройках. «Очистить данные» удалит и настройки приложения.</p><button class="secondary" data-do="apps">Открыть приложения на ТВ</button><button class="secondary" data-do="storage">Открыть хранилище</button>
+<details><summary>Как запустить диагностику Philips</summary><p>На пульте открой «Ещё» → «Быстрое меню». На ТВ выбери «Справка» → «Диагностика телевизора» → «Запуск». По окончании Philips очистит кэш и закроет неиспользуемые приложения.</p></details></div>
+<div class="card"><h2>Пульт на iPhone</h2><p>Открой подключённый пульт в Safari и нажми «Поделиться» → «На экран Домой». QR-код доступен в Lumo на ТВ.</p><a id="download" href="./Lumo-TV.apk" download>Скачать APK для Android TV</a><p>Версия 0.1 · Домашняя сеть</p></div></section>
+</main>
+<nav><button class="current" data-tab="remote"><b data-i="remote"></b>Пульт</button><button data-tab="light"><b data-i="sun"></b>Ambilight</button><button data-tab="cast"><b data-i="cast"></b>Трансляция</button><button data-tab="system"><b data-i="settings"></b>Система</button></nav>
+</div><dialog><div class="sheet"><button id="x" aria-label="Закрыть" data-i="x"></button><div id="content"></div></div></dialog><div id="notice" role="status"></div>
+<script src="app.js"></script></body></html>

@@ -1,0 +1,21 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><link rel="stylesheet" href="style.css"><title>Lumo · Повтор экрана</title>
+<div class="shell"><div class="brand"><img src="icon.svg" width="36" alt="">Lumo</div><div class="card"><h2>Повтор экрана</h2><p id="status">Lumo должен быть открыт на ТВ. Включи режим «Не беспокоить», чтобы скрыть уведомления. Начни показ и выбери, чем поделиться. Экран могут видеть все у телевизора.</p><button id="go" class="primary">Начать показ</button><button id="end" class="secondary">Завершить</button></div></div>
+<script>
+const host=location.hash.slice(1),a=host.split(':')[0].split('.'),originTV='http://'+host;
+const go=document.querySelector('#go'),msg=t=>document.querySelector('#status').textContent=t;
+if(!opener||!/^\d+\.\d+\.\d+\.\d+:8787$/.test(host)||!a.every(x=>Number(x)<256)||!(a[0]==='10'||a[0]==='192'&&a[1]==='168'||a[0]==='172'&&+a[1]>=16&&+a[1]<32)){go.disabled=true;msg('Открой показ из локального пульта Lumo в Safari. Если ты уже там, разреши всплывающие окна.')}
+else if(!navigator.mediaDevices?.getDisplayMedia){go.disabled=true;msg('Этот браузер не даёт доступ к экрану. Попробуй Safari 27 или новее.')}
+let pc,stream,timeout;
+function end(t){clearTimeout(timeout);if(stream){stream.getTracks().forEach(x=>x.stop());opener?.postMessage({stop:true},originTV)}stream=null;pc?.close();pc=null;go.disabled=false;msg(t)}
+document.querySelector('#end').onclick=()=>{end('Показ завершён.');window.close()};
+window.onpagehide=()=>end('Остановлено');
+go.onclick=async()=>{try{
+ go.disabled=true;stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+ stream.getVideoTracks()[0].onended=()=>end('Показ остановлен');
+ const peer=pc=new RTCPeerConnection({iceServers:[]});stream.getTracks().forEach(t=>peer.addTrack(t,stream));msg('Соединяемся с телевизором…');
+ peer.onconnectionstatechange=()=>{if(peer!==pc)return;if(peer.connectionState==='connected'){clearTimeout(timeout);msg(stream.getAudioTracks().length?'Идёт показ со звуком':'Идёт показ. Safari не передаёт системный звук.')}if(peer.connectionState==='failed')end('Нет связи с ТВ. Оставь Lumo на экране телевизора.')};
+ await peer.setLocalDescription(await peer.createOffer());await new Promise(r=>{peer.onicegatheringstatechange=()=>{if(peer.iceGatheringState==='complete')r()};setTimeout(r,2200)});
+ if(pc!==peer)return;opener.postMessage({offer:peer.localDescription.sdp},originTV);timeout=setTimeout(()=>end('ТВ не ответил. Проверь локальную сеть и доступ Safari.'),30000);
+}catch(e){end('Не удалось начать показ. Проверь разрешения Safari и доступ к экрану.')}};
+onmessage=async e=>{if(e.source!==opener||e.origin!==originTV||!pc)return;if(e.data.error)return end(e.data.error);if(e.data.answer)try{await pc.setRemoteDescription({type:'answer',sdp:e.data.answer})}catch{end('Ошибка согласования видео.')}};
+</script></html>
