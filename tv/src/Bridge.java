@@ -22,7 +22,7 @@ public class Bridge extends Service {
  Handler h=new Handler(Looper.getMainLooper());
  Server server;
  AudioManager audio;
- Philips tv;
+ Philips tv; Glow glow;
  SharedPreferences prefs;
  static String code(){return String.format(Locale.US,"%06d",rng.nextInt(1000000));}
  static synchronized void reset(Context c){
@@ -37,11 +37,11 @@ public class Bridge extends Service {
   startForeground(21,new Notification.Builder(this,"remote").setContentTitle("Lumo TV").setContentText("Пульт доступен в домашней сети").setSmallIcon(android.R.drawable.ic_media_play).setOngoing(true).build());
   prefs=getSharedPreferences("private",0);prefs.edit().putBoolean("start",true).apply();
   pin=code();audio=getSystemService(AudioManager.class);
-  try{tv=new Philips(prefs);}catch(Exception ignored){}
+  try{tv=new Philips(prefs);glow=new Glow(tv);}catch(Exception ignored){}
   check.run();
  }
  public int onStartCommand(Intent i,int flags,int id){return START_STICKY;}
- public void onDestroy(){h.removeCallbacksAndMessages(null);if(server!=null)server.stop();host="";pin="";super.onDestroy();}
+ public void onDestroy(){if(glow!=null)glow.stop();h.removeCallbacksAndMessages(null);if(server!=null)server.stop();host="";pin="";super.onDestroy();}
  String address(){
   ConnectivityManager cm=getSystemService(ConnectivityManager.class);
   Network n=cm.getActiveNetwork();if(n==null)return "";
@@ -61,7 +61,7 @@ public class Bridge extends Service {
  }};
  JSONObject status()throws Exception{
   StatFs disk=new StatFs(Environment.getDataDirectory().getPath());
-  return new JSONObject().put("model",Build.MODEL).put("os",Build.VERSION.RELEASE).put("player",Main.player)
+  return new JSONObject().put("scene",glow==null?"":glow.scene).put("fault",glow==null?"":glow.fault).put("strength",glow==null?75:glow.strength).put("model",Build.MODEL).put("os",Build.VERSION.RELEASE).put("player",Main.player)
    .put("volume",audio.getStreamVolume(3)).put("muted",audio.isStreamMute(3)).put("paired",tv!=null&&tv.secret!=null)
    .put("total",disk.getTotalBytes()).put("free",disk.getAvailableBytes());
  }
@@ -108,7 +108,10 @@ public class Bridge extends Service {
     if(a.equals("pair"))tv.pair();
     else if(a.equals("grant"))tv.grant(v);
     else if(tv.secret==null)return new JSONObject().put("needPair",true);
-    else tv.send(a,v);
+    else if(a.equals("level"))return glow.level(v);
+    else if(a.equals("scene"))return glow.start(v);
+    else if(a.equals("strength"))glow.strength=Math.min(100,Math.max(1,Integer.parseInt(v)));
+    else{if(a.equals("light")||a.equals("color")||v.equals("Standby")||v.equals("AmbilightOnOff"))glow.stop();tv.send(a,v);}
    }catch(Exception e){return err(a.equals("grant")?"Проверь код Philips или запроси новый PIN.":a.equals("pair")?"Philips не ответил на запрос PIN. Проверь доступность JointSPACE v6 на этой прошивке.":"Philips не подтвердил команду. Проверь сопряжение и поддержку этой функции.");}
   }
   return status();

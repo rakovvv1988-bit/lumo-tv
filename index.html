@@ -20,13 +20,15 @@
 <button id="touch" hidden aria-label="Смахните для перемещения, нажмите для выбора"><b data-i="finger"></b>Касание для OK</button></div>
 <div class="rock"><button aria-label="Канал вверх" data-key="ChannelStepUp" data-i="plus"></button><button aria-label="Выбрать канал" data-do="digits">CH</button><button aria-label="Канал вниз" data-key="ChannelStepDown" data-i="minus"></button></div>
 </div>
-<div class="row"><button data-key="Back" aria-label="Назад" data-i="back"></button><button data-key="Home" aria-label="Домой" data-i="home"></button><button data-do="keyboard" aria-label="Клавиатура" data-i="keyboard"></button></div>
+<div class="row"><button data-key="Back" aria-label="Назад" data-i="back"></button><button data-key="Home" aria-label="Домой" data-i="home"></button><button data-do="voice" aria-label="Диктовка" data-i="mic"></button><button data-do="keyboard" aria-label="Клавиатура" data-i="keyboard"></button></div>
 <div class="media"><button data-key="Source" aria-label="Источники" data-i="input"></button><button data-key="Rewind" aria-label="Перемотка назад" data-i="rewind"></button><button data-key="PlayPause" aria-label="Воспроизвести или поставить на паузу" data-i="play"></button><button data-key="FastForward" aria-label="Перемотка вперёд" data-i="forward"></button><button data-do="more" aria-label="Другие команды" data-i="more"></button></div>
 </section>
 <section id="light" hidden>
 <small>PHILIPS · 3 СТОРОНЫ</small><h1>Ambilight</h1>
 <div id="tv"><div></div></div>
 <div class="grid" id="styles"></div>
+<div class="card"><h2>Яркость Ambilight</h2><label for="level">Текущий режим <output id="actual">—</output></label><input id="level" type="range" min="0" max="100" step="1" disabled><p id="levelNote">Считай значение с ТВ. Режим останется прежним.</p><button class="secondary" data-do="readLevel">Узнать яркость</button></div>
+<div class="card"><h2>Сцены</h2><p id="sceneNote">Выбери переливы для трёх сторон ТВ.</p><div class="grid" id="scenes"></div><label for="strength">Яркость сцены <output id="spct">75%</output></label><input id="strength" type="range" min="1" max="100" value="75"><button class="secondary" data-light="STANDARD">Остановить и вернуть видео</button></div>
 <div class="card"><label for="paint">Свой цвет <input id="paint" type="color" value="#42d2f6"></label><label for="intensity">Яркость цвета <output id="pct">80%</output></label><input id="intensity" type="range" min="1" value="80" max="100"><button class="primary" data-do="color">Применить цвет</button></div>
 <p>Режимы зависят от прошивки Philips. Для управления нужен PIN телевизора.</p></section>
 <section id="cast" hidden><small>ВИДЕО И ЗВУК</small><h1>Трансляция</h1>
@@ -37,9 +39,9 @@
 <section id="system" hidden><small>ANDROID TV</small><h1>Телевизор</h1>
 <div class="card"><h2 id="tvModel">Philips · Гостиная</h2><p id="about">Подключись, чтобы увидеть версию Android и свободное место.</p>
 <div id="storage" hidden></div><button class="secondary" data-do="connect">Настроить подключение</button></div>
-<div class="card"><h2>Память и кэш</h2><p>Для отдельного приложения выбери «Очистить кэш» в его настройках. «Очистить данные» удалит и настройки приложения.</p><button class="secondary" data-do="apps">Открыть приложения на ТВ</button><button class="secondary" data-do="storage">Открыть хранилище</button>
+<div class="card"><h2>Быстрый доступ</h2><button class="secondary" data-tab="light">Яркость и сцены Ambilight</button><button class="secondary" data-do="voice">Диктовка с iPhone</button>
 <details><summary>Как запустить диагностику Philips</summary><p>На пульте открой «Ещё» → «Быстрое меню». На ТВ выбери «Справка» → «Диагностика телевизора» → «Запуск». По окончании Philips очистит кэш и закроет неиспользуемые приложения.</p></details></div>
-<div class="card"><h2>Пульт на iPhone</h2><p>Открой подключённый пульт в Safari и нажми «Поделиться» → «На экран Домой». QR-код доступен в Lumo на ТВ.</p><a id="download" href="./Lumo-TV.apk" download>Скачать APK для Android TV</a><p>Версия 0.1 · Домашняя сеть</p></div></section>
+<div class="card"><h2>Пульт на iPhone</h2><p>Открой подключённый пульт в Safari и нажми «Поделиться» → «На экран Домой». QR-код доступен в Lumo на ТВ.</p><a id="download" href="./Lumo-TV.apk" download>Скачать APK для Android TV</a><p>Версия 0.2 · Домашняя сеть</p></div></section>
 </main>
 <nav><button class="current" data-tab="remote"><b data-i="remote"></b>Пульт</button><button data-tab="light"><b data-i="sun"></b>Ambilight</button><button data-tab="cast"><b data-i="cast"></b>Трансляция</button><button data-tab="system"><b data-i="settings"></b>Система</button></nav>
 </div><dialog><div class="sheet"><button id="x" aria-label="Закрыть" data-i="x"></button><div id="content"></div></div></dialog><div id="notice" role="status"></div>

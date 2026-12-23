@@ -32,9 +32,9 @@ final class Philips {
  }
  static String md(String s)throws Exception{StringBuilder out=new StringBuilder();for(byte b:MessageDigest.getInstance("MD5").digest(s.getBytes("UTF-8")))out.append(String.format(Locale.US,"%02x",b&255));return out.toString();}
  static String attr(String s,String key){Matcher m=Pattern.compile("(?i)\\b"+key+"\\s*=\\s*(?:\"([^\"]*)\"|([^, ]+))").matcher(s);return m.find()?(m.group(1)!=null?m.group(1):m.group(2)):"";}
- String digest(String s,String uri,String pass)throws Exception{
+ String digest(String s,String uri,String pass,String method)throws Exception{
   String realm=attr(s,"realm"),nonce=attr(s,"nonce"),opaque=attr(s,"opaque"),cn=UUID.randomUUID().toString().replace("-","");boolean q=attr(s,"qop").contains("auth");
-  String response=md(md(id+":"+realm+":"+pass)+":"+nonce+":"+(q?"00000001:"+cn+":auth:":"")+md("POST:"+uri));
+  String response=md(md(id+":"+realm+":"+pass)+":"+nonce+":"+(q?"00000001:"+cn+":auth:":"")+md(method+":"+uri));
   return "Digest username=\""+id+"\", realm=\""+realm+"\", nonce=\""+nonce+"\", uri=\""+uri+"\", response=\""+response+"\", algorithm=MD5"+(q?", qop=auth, nc=00000001, cnonce=\""+cn+"\"":"")+(opaque.isEmpty()?"":", opaque=\""+opaque+"\"");
  }
  JSONObject post(String path,JSONObject body,String pass)throws Exception{
@@ -43,12 +43,12 @@ final class Philips {
    HttpsURLConnection c=(HttpsURLConnection)new URL("https://127.0.0.1:1926"+uri).openConnection(Proxy.NO_PROXY);
    try{
     c.setSSLSocketFactory(factory);c.setHostnameVerifier((host,session)->host.equals("127.0.0.1"));c.setInstanceFollowRedirects(false);
-    c.setConnectTimeout(2300);c.setReadTimeout(3300);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
+    c.setConnectTimeout(2300);c.setReadTimeout(3300);String method=body==null?"GET":"POST";c.setRequestMethod(method);c.setDoOutput(body!=null);c.setRequestProperty("Content-Type","application/json");
     if(auth!=null)c.setRequestProperty("Authorization",auth);
-    byte[] data=body.toString().getBytes("UTF-8");c.setFixedLengthStreamingMode(data.length);
-    try(OutputStream os=c.getOutputStream()){os.write(data);}
+    if(body!=null){byte[] data=body.toString().getBytes("UTF-8");c.setFixedLengthStreamingMode(data.length);
+    try(OutputStream os=c.getOutputStream()){os.write(data);}}
     int r=c.getResponseCode();
-    if(r==401&&n==0&&pass!=null){auth=digest(c.getHeaderField("WWW-Authenticate"),uri,pass);continue;}
+    if(r==401&&n==0&&pass!=null){auth=digest(c.getHeaderField("WWW-Authenticate"),uri,pass,method);continue;}
     if(r<200||r>=300)throw new IOException("Philips HTTP "+r);
     StringBuilder sb=new StringBuilder();try(BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){String line;while((line=br.readLine())!=null)sb.append(line);}
     return sb.toString().trim().startsWith("{")?new JSONObject(sb.toString()):new JSONObject();

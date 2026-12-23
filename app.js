@@ -2,7 +2,7 @@
 const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)];
 const SITE='https://rakovvv1988-bit.github.io/lumo-tv/';
 const local=location.port==='8787' && location.protocol==='http:';
-const icons={
+const icons={mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6',
 power:'M12 2v10 M6.5 5a9 9 0 1 0 11 0',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
 up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',prev:'m15 6-6 6 6 6',next:'m9 6 6 6-6 6',
 sound:'M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6M19 6q6 6 0 12',
@@ -36,6 +36,7 @@ function render(){
  $('#storage').hidden=!live;
  if(live){$('#storage').innerHTML='<p></p><progress></progress>';$('#storage p').textContent='Доступно '+(info.free/1073741824).toFixed(1)+' из '+(info.total/1073741824).toFixed(1)+' ГБ';$('progress').max=info.total;$('progress').value=info.total-info.free}
  $('#player').textContent=live?info.player:'';
+ if(!demo)sceneView(live?info.scene||'':'');
 }
 async function rpc(action,value=''){
  if(!local)throw Error('Нужна домашняя сеть');
@@ -80,11 +81,12 @@ const actions={
  power(){if(ready())show('Режим ожидания','<p>После перехода в сон связь с пультом может прерваться. Для пробуждения может понадобиться штатный пульт.</p>'+btn('standby','Перевести ТВ в сон','primary'))},
  standby(){dialog.close();return execute('key','Standby','Режим ожидания')},
  digits(){if(ready())show('Канал','<div class="grid digits">'+[1,2,3,4,5,6,7,8,9,0].map(i=>key('Digit'+i,i)).join('')+key('Back','Назад')+key('Confirm','OK')+'</div>')},
- keyboard(){if(ready())show('Ввод текста','<p>Сначала открой поле поиска на ТВ. Не вводи пароли. Ввод текста зависит от приложения.</p><input id="text" maxlength="48" autocomplete="off" placeholder="Поиск">'+btn('type','Передать текст','primary'))},
+ voice(){if(!ready())return;actions.keyboard();$('#text').focus()},
+ keyboard(){if(ready())show('Текст и диктовка','<p>Открой поиск на ТВ. Коснись поля ниже и нажми микрофон на клавиатуре iPhone. Проверь распознанный текст. Не вводи пароли. Ввод текста зависит от приложения.</p><input id="text" maxlength="48" autocomplete="off" placeholder="Поиск">'+btn('type','Передать текст','primary'))},
  type(){const t=$('#text').value.trim();if(t)return execute('text',t,'Текст передан')},
- more(){if(ready())show('Ещё','<div class="grid">'+key('QuickMenu','Быстрое меню')+key('Options','Опции')+key('Info','Информация')+key('TV','Телевидение')+key('AmbilightOnOff','Ambilight')+key('Source','Входы')+'</div>'+btn('openSettings','Настройки Android TV')+btn('youtube','YouTube'))},
+ more(){if(ready())show('Ещё','<div class="grid">'+key('QuickMenu','Быстрое меню')+key('Options','Опции')+key('Info','Информация')+key('TV','Телевидение')+key('AmbilightOnOff','Ambilight')+key('Source','Входы')+'</div>'+btn('youtube','YouTube'))},
  openSettings:()=>execute('settings'),youtube:()=>execute('youtube'),apps:()=>execute('apps'),storage:()=>execute('storage'),
- color(){return execute('color',$('#paint').value+':'+$('#intensity').value,'Свой цвет')},
+ color(){if(demo)sceneView('');return execute('color',$('#paint').value+':'+$('#intensity').value,'Свой цвет')},
  send(){let url;try{url=new URL($('#url').value);if(url.protocol!=='https:'||url.username||url.password)throw Error()}catch{return toast('Нужна прямая ссылка https://…')};return execute('video',url.href,'Запрос воспроизведения')},
  stop(){mirror?.close();return execute('stop','','Остановка')},
  mirror(){if(!ready())return;if(demo)return toast('Демо · Для передачи нужен телевизор');mirror=window.open(SITE+'mirror.html#'+location.host,'lumoShare');$('#mirrorNote').textContent=mirror?'Вернись сюда после завершения показа.':'Разреши всплывающие окна в Safari.'}
@@ -94,6 +96,40 @@ window.addEventListener('message',async e=>{
  try{if(e.data?.offer){await rpc('offer',e.data.offer);for(let n=0;n<40;n++){await new Promise(r=>setTimeout(r,500));const v=await rpc('answer');if(v.answer){e.source.postMessage(v,e.origin);return}}throw Error('Открой Lumo на телевизоре и повтори.')}
  if(e.data?.stop)await rpc('stop')}catch(err){e.source.postMessage({error:err.message},e.origin)}
 });
+const scenes={fire:'Камин',ice:'Холодный лёд',hot:'Горячий лёд',red:'Красный',blue:'Синий',green:'Зелёный'};
+const hues={fire:'#ff6e21',ice:'#67deff',hot:'#f58cfa',red:'#f74853',blue:'#4476ff',green:'#37d893'};
+let activeScene='',readVersion=0;
+function resetLevel(){readVersion++;$('#level').disabled=true;$('#actual').textContent='—';$('#levelNote').textContent='Нажми «Узнать яркость» для текущего режима.'}
+function sceneView(kind){
+ activeScene=kind;
+ $('#sceneNote').textContent=info.fault||(kind?(demo?'Демо · ':'Сцена · ')+scenes[kind]:'Выбери переливы для трёх сторон ТВ.');
+ all('[data-scene]').forEach(x=>x.setAttribute('aria-pressed',String(kind===x.dataset.scene)));
+ if(live&&kind&&document.activeElement!==$('#strength')){$('#strength').value=info.strength;$('#spct').textContent=info.strength+'%'}
+ if(kind)resetLevel();
+}
+async function level(v=''){
+ if(!ready())return;
+ if(activeScene){$('#levelNote').textContent='Для сцены используй ползунок под палитрой.';return}
+ const seq=++readVersion;
+ $('#level').disabled=true;$('#levelNote').textContent='Проверяю яркость…';
+ try{
+ const r=demo?{level:Number(v||60)}:await rpc('level',v);
+ if(seq!==readVersion)return;
+ if(r.needPair){resetLevel();connect();return}
+ if(!Number.isFinite(r.level))throw Error();
+ $('#level').disabled=false;$('#level').value=r.level;$('#actual').textContent=r.level+'%';$('#levelNote').textContent=demo?'Демо · пример регулировки':'Значение подтверждено телевизором.';
+ }catch(e){if(seq===readVersion){resetLevel();$('#levelNote').textContent=e.message||'Philips не вернул значение яркости.'}}
+}
+actions.readLevel=()=>level();
+$('#level').oninput=e=>$('#actual').textContent=e.target.value+'%';
+$('#level').onchange=e=>level(e.target.value);
+$('#scenes').innerHTML=Object.entries(scenes).map(([k,t])=>'<button data-scene="'+k+'" style="--h:'+hues[k]+'">'+t+'</button>').join('');
+$('#scenes').onclick=async e=>{
+ const k=e.target.dataset.scene;if(!k||!ready())return;
+ try{const r=demo?{scene:k}:await rpc('scene',k+':'+$('#strength').value);if(r.needPair)return connect();info.fault='';sceneView(r.scene);if(!demo)await refresh()}catch(err){$('#sceneNote').textContent=err.message}
+};
+$('#strength').oninput=e=>$('#spct').textContent=e.target.value+'%';
+$('#strength').onchange=e=>{if(activeScene)execute('strength',e.target.value,'Яркость сцены').catch(err=>toast(err.message))};
 const lights={STANDARD:'Видео',NATURAL:'Природа',GAME:'Игра',VIVID:'Яркий',AUDIO:'Музыка',OFF:'Выключить'};
 $('#styles').innerHTML=Object.entries(lights).map(([v,t])=>'<button data-light="'+v+'">'+t+'</button>').join('');
 function paint(){let v=$('#paint').value;$('#tv').style.setProperty('--left',v);$('#tv').style.setProperty('--right',v);$('#tv').style.opacity=.3+.007*$('#intensity').value;$('#pct').textContent=$('#intensity').value+'%'}
@@ -103,9 +139,9 @@ function sendKey(k,label){if(!ready()||pending>=4)return;pending++;queue=queue.t
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const {tab,key:k,do:a,light}=b.dataset;
  try{
- if(tab){all('section').forEach(s=>s.hidden=s.id!==tab);all('nav button').forEach(n=>n.classList.toggle('current',n===b));scrollTo(0,0);if(tab==='system')await refresh();return}
+ if(tab){all('section').forEach(s=>s.hidden=s.id!==tab);all('nav button').forEach(n=>n.classList.toggle('current',n===b));scrollTo(0,0);if(tab==='system')await refresh();if(tab==='light'&&(live||demo))await actions.readLevel();return}
  if(k){if(dialog.open&&!b.closest('.digits'))dialog.close();return sendKey(k,b.textContent||names[k])}
- if(light){await execute('light',light,lights[light]);return}
+ if(light){if(!ready())return;await execute('light',light,lights[light]);if(demo)sceneView('');resetLevel();return}
  if(a){b.disabled=true;await actions[a]()}
  }catch(err){toast(err.message)}finally{b.disabled=false}
 });

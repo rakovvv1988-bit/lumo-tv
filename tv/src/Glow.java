@@ -1,0 +1,95 @@
+package app.lumotv.lan;
+import org.json.*;
+import java.util.*;
+import static java.lang.Math.*;
+
+final class Glow {
+ final Philips tv;
+ volatile String scene="", fault="";
+ volatile int strength=75;
+ volatile long generation;
+ JSONObject brightness;
+ Glow(Philips t){tv=t;}
+ JSONObject find(Object obj)throws Exception{
+  if(obj instanceof JSONObject){
+   JSONObject o=(JSONObject)obj;
+   if("ambilight_brightness".equals(o.optString("context"))||o.optString("string_id").endsWith(".MAIN_AMBILIGHT_BRIGHTNESS"))return o;
+   Iterator<String> keys=o.keys();while(keys.hasNext()){JSONObject match=find(o.get(keys.next()));if(match!=null)return match;}
+  }else if(obj instanceof JSONArray){JSONArray a=(JSONArray)obj;for(int i=0;i<a.length();i++){JSONObject match=find(a.get(i));if(match!=null)return match;}}
+  return null;
+ }
+ JSONObject level(String input)throws Exception{
+  if(brightness==null)brightness=find(tv.post("menuitems/settings/structure",null,tv.secret));
+  if(brightness==null)return Bridge.err("На этой прошивке нет доступной настройки яркости Ambilight.");
+  int id=brightness.getInt("node_id");
+  JSONObject range=brightness.getJSONObject("data").getJSONObject("slider_data");
+  int lo=range.getInt("min"),hi=range.getInt("max"),step=max(1,range.optInt("step_size",1));
+  if(hi<=lo)throw new Exception();
+  int want=-1;
+  for(int n=0;n<2;n++){
+   JSONObject entry=tv.post("menuitems/settings/current",new JSONObject().put("nodes",new JSONArray().put(new JSONObject().put("nodeid",id))),tv.secret).getJSONArray("values").getJSONObject(0);
+   JSONObject obj=entry.getJSONObject("value");
+   if(obj.getInt("Nodeid")!=id||!obj.optBoolean("Available",true)||!obj.optBoolean("Controllable",true))return Bridge.err("Этот режим Philips не разрешает регулировать яркость.");
+   int val=(entry.has("data")?entry:obj).getJSONObject("data").getInt("value");
+   if(input.isEmpty()||n==1){
+    if(n==1&&val!=want)return Bridge.err("Телевизор не подтвердил новую яркость. Проверь режим Ambilight.");
+    return new JSONObject().put("level",round(100f*(val-lo)/(hi-lo)));
+   }
+   want=min(hi,lo+step*round((hi-lo)*max(0,min(100,Integer.parseInt(input)))/(100f*step)));
+   JSONObject change=new JSONObject().put("Nodeid",id).put("data",new JSONObject().put("value",want));
+   tv.post("menuitems/settings/update",new JSONObject().put("values",new JSONArray().put(new JSONObject().put("value",change))),tv.secret);
+   Thread.sleep(240);
+  }
+  throw new Exception();
+ }
+ void stop(){generation++;scene="";fault="";}
+ static int[] rgb(String kind,double t,double x,double height,int strength){
+  double wave=.5+.24*sin(t*2.7+x*8)+.16*sin(t*4.3-x*14)+.1*cos(t*6+x*20);
+  double g=(.10+.90*height*height)*strength/100.;
+  double u=.5+.5*cos(t*1.1+x*5);
+  double r=0,b=0,y=0;
+  switch(kind){
+   case "fire":r=255;y=24+wave*wave*155*height;b=14*wave;g*=.52+.48*wave;break;
+   case "ice":r=30+120*u;y=115+125*u;b=255;g*=.6+.4*u;break;
+   case "hot":r=50+205*u;y=50+95*(1-u);b=255-185*u;break;
+   case "red":r=255;y=28*wave;break;
+   case "blue":b=255;y=90*wave;break;
+   default:y=255;b=115*wave;
+  }
+  if(kind.matches("red|blue|green"))g*=.5+.5*u;
+  return new int[]{(int)(r*g),(int)(y*g),(int)(b*g)};
+ }
+ void frame(String kind,JSONObject zones,double time)throws Exception{
+  JSONObject layer=new JSONObject();
+  for(String side:new String[]{"left","top","right"}){
+   int count=zones.getInt(side);JSONObject pixel=new JSONObject();
+   for(int i=0;i<count;i++){
+    double f=count==1?1:i/(count-1.);
+    boolean left=side.equals("left"),top=side.equals("top");
+    int[] c=rgb(kind,time,top?f:left?(f-1)*.52:1+(1-f)*.52,top?1:f,strength);
+    pixel.put(""+i,new JSONObject().put("r",c[0]).put("g",c[1]).put("b",c[2]));
+   }
+   layer.put(side,pixel);
+  }
+  tv.post("ambilight/cached",new JSONObject().put("layer1",layer),tv.secret);
+ }
+ JSONObject start(String input)throws Exception{
+  String[] p=input.split(":");String kind=p[0];
+  if(!kind.matches("fire|ice|hot|red|blue|green"))throw new Exception();
+  JSONObject zones=tv.post("ambilight/topology",null,tv.secret);
+  for(String side:new String[]{"left","top","right"})if(zones.optInt(side)<1||zones.optInt(side)>256)return Bridge.err("Philips не сообщил зоны всех трёх сторон. Сцена не запущена.");
+  stop();strength=max(1,min(100,Integer.parseInt(p[1])));
+  long run=generation;
+  tv.post("ambilight/power",new JSONObject().put("power","On"),tv.secret);
+  tv.post("ambilight/mode",new JSONObject().put("current","manual"),tv.secret);
+  frame(kind,zones,0);scene=kind;
+  new Thread(()->{
+   long now=System.nanoTime();
+   try{while(run==generation){
+    Thread.sleep(180);
+    synchronized(tv){if(run!=generation)return;frame(kind,zones,(System.nanoTime()-now)/1e9);}
+   }}catch(Exception ex){if(run==generation){scene="";fault="Philips перестал принимать команды. Выбери «Видео».";}}
+  },"LumoGlow").start();
+  return new JSONObject().put("scene",kind);
+ }
+}

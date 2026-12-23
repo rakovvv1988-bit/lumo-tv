@@ -43,3 +43,7 @@ dialog{background:none;padding:0;color:white;border:0;width:min(100%,450px);max-
 progress{width:100%;height:12px;accent-color:#92eaff}
 @media(max-height:730px){#remote{padding-top:12px;gap:9px}#pad{width:min(56%,181px)}.media button{height:44px}.rock{height:154px}nav button{padding:7px 0}.mode button{min-height:29px}}
 @media(min-width:650px){body{background:radial-gradient(ellipse at top,#182034,#080b12 78%)}.shell{min-height:100svh}.sheet{border-radius:30px}dialog{margin:auto}}
+#scenes button{font-size:13px;border-radius:15px;display:flex;justify-content:center;gap:6px;padding:5px}
+#scenes button:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--h);box-shadow:0 0 10px var(--h);flex-shrink:0}
+#scenes button[aria-pressed=true]{border-color:var(--h);background-color:#ffffff14}
+#level:disabled{opacity:.35}output{color:var(--a)}

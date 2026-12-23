@@ -11,7 +11,7 @@ w.fetch=async (u,r)=>{
  if(action==='login')auth=value==='123456';
  if(!auth)return {status:401,json:async()=>({error:'Введите код'})};
  if(action==='grant')paired=value==='4826';if(action==='forget')auth=false;
- return {status:200,json:async()=>({volume:14,total:10e9,free:2e9,os:'11',model:'TV',paired})};
+ return {status:200,json:async()=>({level:70,scene:action==='scene'?'fire':'',strength:75,volume:14,total:10e9,free:2e9,os:'11',model:'TV',paired})};
 };
 w.eval(read('app.js'));await nap();
 const el=q=>w.document.querySelector(q);
@@ -25,7 +25,7 @@ return {w,el,click:async q=>{assert.ok(el(q),q);el(q).click();await nap()}}
  await click('[data-do=pair]');el('#pin').value='4826';await click('[data-do=grant]');assert.ok(paired);
  for(const q of ['[data-key=VolumeUp]','[data-key=Confirm]','[data-tab=light]','[data-light=GAME]','[data-do=color]','[data-tab=cast]'])await click(q);
  el('#url').value='http://bad';await click('[data-do=send]');assert.ok(!log.some(x=>x[0]==='video'));
- el('#url').value='https://example.org/a.mp4';await click('[data-do=send]');await click('[data-tab=system]');await click('[data-do=apps]');assert.ok(!el('#storage').hidden);w.close();
+ el('#url').value='https://example.org/a.mp4';await click('[data-do=send]');await click('[data-tab=system]');assert.ok(!el('[data-do=apps]'));assert.ok(!el('#storage').hidden);await click('[data-tab=light]');assert.equal(el('#actual').textContent,'70%');await click('[data-scene=fire]');assert.ok(log.find(x=>x[0]==='scene'&&x[1]==='fire:75'));await click('[data-tab=remote]');await click('[data-do=voice]');assert.equal(w.document.activeElement.id,'text');w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/'));assert.ok(el('#link.live'));assert.ok(!el('dialog').open);
  assert.equal(log.filter(x=>x[0]==='login').length,1);await click('#link');await click('[data-do=forget]');w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/'));assert.ok(el('#code'));w.close();
