@@ -1,5 +1,5 @@
 const {JSDOM}=require("jsdom"),fs=require('fs'),assert=require('node:assert/strict')
-let auth=false,paired=false,log=[],errors=[];
+let guest=false,auth=false,paired=false,log=[],errors=[];
 const read=n=>fs.readFileSync(''+n,'utf8');
 const nap=()=>new Promise(r=>setTimeout(r,25));
 async function start(url){
@@ -9,9 +9,11 @@ const p=w.HTMLDialogElement.prototype;p.showModal=function(){this.open=true};p.c
 w.fetch=async (u,r)=>{
  assert.equal(u,'/api');assert.equal(r.headers['X-Lumo'],'1');let {action,value}=JSON.parse(r.body);log.push([action,value]);
  if(action==='login')auth=value==='123456';
+ if(action==='join'&&value==='a'.repeat(36))guest=auth=true;
+ if(action==='invite'&&auth)return {status:200,json:async()=>({bits:'1001',ticket:'a'.repeat(36)})};
  if(!auth)return {status:401,json:async()=>({error:'Введите код'})};
  if(action==='grant')paired=value==='4826';if(action==='forget')auth=false;
- return {status:200,json:async()=>({level:70,scene:log.some(x=>x[0]==='scene')?'fire':'',strength:75,volume:14,total:10e9,free:2e9,os:'11',model:'TV',paired})};
+ return {status:200,json:async()=>({guest,level:70,scene:log.some(x=>x[0]==='scene')?'fire':'',strength:75,volume:14,total:10e9,free:2e9,os:'11',model:'TV',paired})};
 };
 w.eval(read('app.js'));await nap();
 const el=q=>w.document.querySelector(q);
@@ -35,7 +37,10 @@ return {w,el,click:async q=>{assert.ok(el(q),q);el(q).click();await nap()}}
  const colors=log.filter(x=>x[0]==='color');assert.ok(colors.length<=3);assert.equal(colors.at(-1)[1],'#0000ff:42');
  await click('[data-scene=fire]');assert.ok(log.find(x=>x[0]==='scene'&&x[1]==='fire:75'));for(let i=1;i<90;i++)slide('#strength',i);await delay(250);assert.equal(log.filter(x=>x[0]==='strength').at(-1)[1],'89');await click('[data-tab=remote]');await click('[data-do=voice]');assert.equal(w.document.activeElement.id,'text');w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/'));assert.ok(el('#link.live'));assert.ok(!el('dialog').open);
+ await click('[data-tab=system]');await click('[data-do=invite]');assert.ok(el('#shareQR path'));el('dialog').close();el('dialog').dispatchEvent(new w.Event('close'));await nap();assert.ok(log.find(x=>x[0]==='cancel'));
+ w.confirm=()=>true;await click('[data-do=revoke]');assert.ok(log.find(x=>x[0]==='revoke'));
  assert.equal(log.filter(x=>x[0]==='login').length,1);await click('#link');await click('[data-do=forget]');w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/'));assert.ok(el('#code'));w.close();
+ ({w,el,click}=await start('http://192.168.1.15:8787/#join='+'a'.repeat(36)));assert.ok(el('#link.live'));assert.equal(w.location.hash,'');assert.ok(el('#sharing').hidden);w.close();
  assert.deepEqual(errors,[]);console.log('PASS',log.map(x=>x[0]).join(' '));
 })().catch(e=>{console.error(e);process.exit(1)})

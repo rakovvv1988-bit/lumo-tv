@@ -1,4 +1,4 @@
-const nameCache='lumo-web-03';
+const nameCache='lumo-web-04';
 const files=['./','index.html','app.js','style.css','app.webmanifest','mirror.html','small.png','icon.png','icon.svg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(nameCache).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));

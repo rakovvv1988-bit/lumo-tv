@@ -27,6 +27,8 @@ const key=(a,t)=>'<button data-key="'+a+'">'+t+'</button>';
 const store={get(k){try{return localStorage.getItem('lumo1.'+k)||''}catch{return ''}},set(k,v){try{localStorage.setItem('lumo1.'+k,v)}catch{}}};
 let token=local;
 function render(){
+ $('#sharing').hidden=live&&!!info.guest;
+ $('[data-do=revoke]').hidden=!live||demo;
  link.className=demo?'demo':live?'live':'';
  $('#link span').textContent=demo?'Демо':live?'Подключено':'Подключить ТВ';
  $('#model').textContent=demo?'ДЕМО · БЕЗ ТЕЛЕВИЗОРА':live?'PHILIPS · ANDROID '+info.os:'PHILIPS · ANDROID TV';
@@ -51,7 +53,7 @@ async function refresh(){if(!token||demo)return;info=await rpc('status');live=tr
 function connect(){
  let html='';
  if(!local)html='<ol><li>Установи <a href="./Lumo-TV.apk" download>Lumo TV для Android TV</a> на телевизор и открой его.</li><li>Подключи iPhone к той же сети. Отсканируй QR-код на ТВ или введи IP ниже.</li><li>В Safari добавь открывшийся локальный пульт на экран «Домой».</li></ol><input id="ip" placeholder="Например, 192.168.1.15" inputmode="decimal" aria-label="IP телевизора">'+btn('open','Открыть пульт в домашней сети','primary')+'<p>Переход на локальный HTTP-адрес. Используй только доверенную сеть.</p>';
- else if(live)html='<p>Есть связь с Lumo TV. '+(info.paired?'Сопряжение Philips сохранено.':'Громкость уже можно проверить. Для навигации и Ambilight запусти сопряжение.')+'</p>'+btn('pair',info.paired?'Повторить сопряжение Philips':'Получить PIN Philips','primary')+btn('forget','Отключить этот iPhone');
+ else if(live)html='<p>Есть связь с Lumo TV. '+(info.paired?'Сопряжение Philips сохранено.':'Громкость уже можно проверить. Для навигации и Ambilight запусти сопряжение.')+'</p>'+(info.guest?'':btn('pair',info.paired?'Повторить сопряжение Philips':'Получить PIN Philips','primary'))+btn('forget','Отключить этот iPhone');
  else html='<p>Открой Lumo на ТВ. Введи шестизначный код с экрана телевизора.</p><input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="Код Lumo">'+btn('login','Подключиться','primary')+(token?btn('retry','Проверить связь'):'');
  if(local&&live)html+='<p>Добавь эту страницу на экран «Домой». Пульт запомнит привязку. В роутере лучше закрепить адрес телевизора.</p>';
  if(!live)html+=btn('demo',demo?'Выйти из демо':'Попробовать без ТВ');
@@ -69,7 +71,36 @@ async function execute(action,value='',label='Команда отправлен�
  if(r.os){info=r;render()}else refresh().catch(()=>{});
 }
 function controls(mode){$('#disc').hidden=mode;$('#touch').hidden=!mode;all('.mode button').forEach((b,i)=>b.classList.toggle('selected',i===+mode))}
+let invitation='',countdown;
+function endInvite(){
+ clearInterval(countdown);
+ const old=invitation;invitation='';
+ if(old)rpc('cancel',old).catch(()=>{});
+}
+dialog.addEventListener('close',endInvite);
 const actions={
+ async invite(){
+  if(!live||demo)return show('Семейный доступ','<p>Открой подключённый пульт в домашней сети. Здесь появится QR-код для второго телефона.</p>');
+  endInvite();
+  const {bits,ticket}=await rpc('invite');
+  invitation=ticket;
+  const n=Math.sqrt(bits.length);
+  let path='';
+  for(let i=0;i<bits.length;i++)if(bits[i]==='1')path+='M'+(i%n)+' '+Math.floor(i/n)+'h1v1h-1z';
+  show('Поделиться пультом','<p>На втором iPhone подключись к тому же Wi-Fi. Наведи камеру на код и открой ссылку. Доступ получит первый, кто её откроет.</p><svg id="shareQR" viewBox="0 0 '+n+' '+n+'" shape-rendering="crispEdges"><path fill="black" d="'+path+'"/></svg><p id="expiry"></p>');
+  const until=Date.now()+120000;
+  function tick(){
+   const left=Math.ceil((until-Date.now())/1000);
+   if(!$('#expiry'))return endInvite();
+   if(left<=0){endInvite();show('Время истекло',btn('invite','Новый QR-код'));return}
+   $('#expiry').textContent='Одноразовый код · '+left+' с. Закрой окно для отмены.';
+  }
+  countdown=setInterval(tick,1000);tick();
+ },
+ async revoke(){
+  if(!confirm('Отключить все телефоны, добавленные по приглашению?'))return;
+  await rpc('revoke');toast('Семейный доступ отключён');
+ },
  connect,arrows:()=>controls(false),touch:()=>controls(true),
  open(){const ip=$('#ip').value.trim();if(!validIP(ip))return toast('Введи локальный IPv4 с экрана ТВ');store.set('ip',ip);location.href='http://'+ip+':8787/'},
  async login(){const c=$('#code').value.trim();if(!/^\d{6}$/.test(c))return toast('Введи 6 цифр');await rpc('login',c);token=true;demo=false;await refresh();connect()},
@@ -181,6 +212,7 @@ function point(e){
  const b=palette.getBoundingClientRect();
  position((e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
 }
+palette.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 palette.onpointerdown=e=>{if(finger!==null)return;finger=e.pointerId;palette.setPointerCapture(finger);point(e)};
 palette.onpointermove=e=>{if(e.pointerId===finger)point(e)};
 palette.onpointerup=e=>{if(e.pointerId===finger){point(e);finger=null}};
@@ -224,7 +256,10 @@ window.addEventListener('keydown',e=>{if(dialog.open||$('#remote').hidden)return
 if(local){
  $('#download').href=SITE+'Lumo-TV.apk';
  const c=location.hash.slice(1);history.replaceState(null,'','/');
- refresh().catch(()=>{connect();if(/^\d{6}$/.test(c)){$('#code').value=c;actions.login().catch(e=>toast(e.message))}});
+ if(/^join=[a-f0-9-]{36}$/.test(c)){
+  token=false;
+  rpc('join',c.slice(5)).then(async()=>{token=true;await refresh();toast('Пульт подключён')}).catch(e=>show('Подключение', '<p id="joinError"></p>'+btn('retry','Проверить подключение'))||($('#joinError').textContent=e.message));
+ }else refresh().catch(()=>{connect();if(/^\d{6}$/.test(c)){$('#code').value=c;actions.login().catch(e=>toast(e.message))}});
  setInterval(()=>{if(!document.hidden&&token&&!demo&&!pending)refresh().catch(()=>{})},7000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token&&!demo)refresh().catch(()=>{})})
 }else if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});

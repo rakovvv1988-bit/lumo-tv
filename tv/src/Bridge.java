@@ -27,7 +27,7 @@ public class Bridge extends Service {
  static String code(){return String.format(Locale.US,"%06d",rng.nextInt(1000000));}
  static synchronized void reset(Context c){
   SharedPreferences p=c.getSharedPreferences("private",0);SharedPreferences.Editor ed=p.edit();
-  for(String k:p.getAll().keySet())if(k.startsWith("phone."))ed.remove(k);
+  for(String k:p.getAll().keySet())if(k.startsWith("phone.")||k.startsWith("guest."))ed.remove(k);
   ed.apply();pin=code();
  }
  public IBinder onBind(Intent intent){return null;}
@@ -129,8 +129,41 @@ public class Bridge extends Service {
    if(!Main.visible||pin.isEmpty())return reply(Status.FORBIDDEN,err("Открой Lumo на ТВ"));
    if(now<until)return reply(Status.FORBIDDEN,err("Подожди минуту перед новой попыткой"));
    if(!pin.equals(v)){if(++attempts>=5){attempts=0;until=now+60000;pin=code();}return reply(Status.FORBIDDEN,err("Неверный код. Посмотри на экран ТВ."));}
-   String k=UUID.randomUUID().toString()+UUID.randomUUID();prefs.edit().putBoolean("phone."+k,true).apply();
-   pin=code();attempts=0;Response r=reply(Status.OK,new JSONObject().put("ok",true));
+   pin=code();attempts=0;return session(false);
+  }
+  String ticket="",issuer="";
+  long expires;
+  synchronized Response share(String a,String k,String v)throws Exception{
+   synchronized(Bridge.class){
+    if(a.equals("join")){
+     if(k!=null&&prefs.getBoolean("phone."+k,false))return reply(Status.OK,new JSONObject());
+     if(ticket.isEmpty()||!ticket.equals(v)||SystemClock.elapsedRealtime()>=expires||!prefs.getBoolean("phone."+issuer,false))
+      return reply(Status.FORBIDDEN,err("Код недействителен. Покажи новый QR на первом телефоне."));
+     ticket="";
+     return session(true);
+    }
+    if(!prefs.getBoolean("phone."+k,false)||prefs.getBoolean("guest."+k,false))
+     return reply(Status.FORBIDDEN,err("Нужен основной пульт"));
+    if(a.equals("cancel")){
+     if(k.equals(issuer)&&ticket.equals(v))ticket="";
+     return reply(Status.OK,new JSONObject());
+    }
+    if(a.equals("revoke")){
+     ticket="";
+     SharedPreferences.Editor ed=prefs.edit();
+     for(String key:prefs.getAll().keySet())if(key.startsWith("guest.")&&prefs.getBoolean(key,false))ed.remove(key).remove("phone."+key.substring(6));
+     ed.apply();return reply(Status.OK,new JSONObject());
+    }
+    issuer=k;ticket=UUID.randomUUID().toString();expires=SystemClock.elapsedRealtime()+120000;
+    com.google.zxing.common.BitMatrix m=new com.google.zxing.MultiFormatWriter().encode("http://"+authority+"/#join="+ticket,com.google.zxing.BarcodeFormat.QR_CODE,1,1);
+    StringBuilder bits=new StringBuilder();
+    for(int y=0;y<m.getHeight();y++)for(int x=0;x<m.getWidth();x++)bits.append(m.get(x,y)?'1':'0');
+    return reply(Status.OK,new JSONObject().put("bits",bits.toString()).put("ticket",ticket));
+   }
+  }
+  Response session(boolean guest)throws Exception{
+   String k=UUID.randomUUID().toString()+UUID.randomUUID();prefs.edit().putBoolean("phone."+k,true).putBoolean("guest."+k,guest).apply();
+   Response r=reply(Status.OK,new JSONObject().put("ok",true));
    r.addHeader("Set-Cookie","lumo="+k+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000");return r;
   }
   public Response serve(IHTTPSession s){
@@ -149,9 +182,13 @@ public class Bridge extends Service {
     String a=j.getString("action"),v=j.optString("value","");
     if(a.equals("login"))return login(v);
     String k=s.getCookies().read("lumo");
+    if(a.equals("join"))return share(a,k,v);
     if(k==null||!prefs.getBoolean("phone."+k,false))return reply(Status.UNAUTHORIZED,err("Введи код с экрана ТВ"));
-    if(a.equals("forget")){prefs.edit().remove("phone."+k).apply();Response r=reply(Status.OK,new JSONObject());r.addHeader("Set-Cookie","lumo=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict");return r;}
-    return reply(Status.OK,command(a,v));
+    if(a.equals("invite")||a.equals("cancel")||a.equals("revoke"))return share(a,k,v);
+    boolean guest=prefs.getBoolean("guest."+k,false);
+    if(guest&&(a.equals("pair")||a.equals("grant")))return reply(Status.FORBIDDEN,err("Сопряжение доступно на основном пульте"));
+    if(a.equals("forget")){prefs.edit().remove("phone."+k).remove("guest."+k).apply();Response r=reply(Status.OK,new JSONObject());r.addHeader("Set-Cookie","lumo=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict");return r;}
+    return reply(Status.OK,command(a,v).put("guest",guest));
    }catch(Exception e){return newFixedLengthResponse(Status.BAD_REQUEST,"application/json; charset=utf-8","{\"error\":\"Не удалось выполнить команду\"}");}
   }
  }
