@@ -32,13 +32,19 @@ final class Philips {
  }
  static String md(String s)throws Exception{StringBuilder out=new StringBuilder();for(byte b:MessageDigest.getInstance("MD5").digest(s.getBytes("UTF-8")))out.append(String.format(Locale.US,"%02x",b&255));return out.toString();}
  static String attr(String s,String key){Matcher m=Pattern.compile("(?i)\\b"+key+"\\s*=\\s*(?:\"([^\"]*)\"|([^, ]+))").matcher(s);return m.find()?(m.group(1)!=null?m.group(1):m.group(2)):"";}
- String digest(String s,String uri,String pass,String method)throws Exception{
+ String cachedChallenge;
+ int counter;
+ String digest(String s,String uri,String pass,String method,int count)throws Exception{
+  String nc=String.format(Locale.US,"%08x",count);
   String realm=attr(s,"realm"),nonce=attr(s,"nonce"),opaque=attr(s,"opaque"),cn=UUID.randomUUID().toString().replace("-","");boolean q=attr(s,"qop").contains("auth");
-  String response=md(md(id+":"+realm+":"+pass)+":"+nonce+":"+(q?"00000001:"+cn+":auth:":"")+md(method+":"+uri));
-  return "Digest username=\""+id+"\", realm=\""+realm+"\", nonce=\""+nonce+"\", uri=\""+uri+"\", response=\""+response+"\", algorithm=MD5"+(q?", qop=auth, nc=00000001, cnonce=\""+cn+"\"":"")+(opaque.isEmpty()?"":", opaque=\""+opaque+"\"");
+  String response=md(md(id+":"+realm+":"+pass)+":"+nonce+":"+(q?nc+":"+cn+":auth:":"")+md(method+":"+uri));
+  return "Digest username=\""+id+"\", realm=\""+realm+"\", nonce=\""+nonce+"\", uri=\""+uri+"\", response=\""+response+"\", algorithm=MD5"+(q?", qop=auth, nc="+nc+", cnonce=\""+cn+"\"":"")+(opaque.isEmpty()?"":", opaque=\""+opaque+"\"");
  }
  JSONObject post(String path,JSONObject body,String pass)throws Exception{
   String uri="/6/"+path,auth=null;
+  boolean pixels=path.equals("ambilight/cached")&&pass!=null;
+  String challenge=pixels?cachedChallenge:null;
+  if(challenge!=null)auth=digest(challenge,uri,pass,"POST",++counter);
   for(int n=0;n<2;n++){
    HttpsURLConnection c=(HttpsURLConnection)new URL("https://127.0.0.1:1926"+uri).openConnection(Proxy.NO_PROXY);
    try{
@@ -48,8 +54,16 @@ final class Philips {
     if(body!=null){byte[] data=body.toString().getBytes("UTF-8");c.setFixedLengthStreamingMode(data.length);
     try(OutputStream os=c.getOutputStream()){os.write(data);}}
     int r=c.getResponseCode();
-    if(r==401&&n==0&&pass!=null){auth=digest(c.getHeaderField("WWW-Authenticate"),uri,pass,method);continue;}
+    if(r==401&&pass!=null){
+     if(pixels)cachedChallenge=null;
+     if(n==0){
+      challenge=c.getHeaderField("WWW-Authenticate");
+      if(pixels)counter=1;
+      auth=digest(challenge,uri,pass,method,1);continue;
+     }
+    }
     if(r<200||r>=300)throw new IOException("Philips HTTP "+r);
+    if(pixels&&challenge!=null&&attr(challenge,"qop").contains("auth"))cachedChallenge=challenge;
     StringBuilder sb=new StringBuilder();try(BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){String line;while((line=br.readLine())!=null)sb.append(line);}
     return sb.toString().trim().startsWith("{")?new JSONObject(sb.toString()):new JSONObject();
    }finally{c.disconnect();}

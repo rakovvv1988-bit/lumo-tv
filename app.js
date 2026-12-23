@@ -132,7 +132,7 @@ let activeScene='',readVersion=0;
 function resetLevel(){readVersion++;$('#level').disabled=true;$('#actual').textContent='—';$('#levelNote').textContent='Нажми «Узнать яркость» для текущего режима.'}
 function sceneView(kind){
  activeScene=kind;
- $('#sceneNote').textContent=info.fault||(kind?(demo?'Демо · ':'Сцена · ')+scenes[kind]:'Выбери переливы для трёх сторон ТВ.');
+ $('#sceneNote').textContent=info.fault||(kind?(demo?'Демо · ':'Сцена · ')+scenes[kind]+(kind==='fire'&&live&&info.rate?' · '+info.rate+' команд/с':''):'Выбери переливы для трёх сторон ТВ.');
  all('[data-scene]').forEach(x=>x.setAttribute('aria-pressed',String(kind===x.dataset.scene)));
  if(live&&kind&&document.activeElement!==$('#strength')){$('#strength').value=info.strength;$('#spct').textContent=info.strength+'%'}
  if(kind)resetLevel();

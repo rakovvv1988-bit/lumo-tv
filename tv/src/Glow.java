@@ -6,6 +6,7 @@ import static java.lang.Math.*;
 final class Glow {
  final Philips tv;
  volatile String scene="", fault="";
+ volatile int rate;
  volatile int strength=75;
  volatile long generation;
  JSONObject brightness;
@@ -55,7 +56,19 @@ final class Glow {
   double u=.5+.5*cos(t*1.1+x*5);
   double r=0,b=0,y=0;
   switch(kind){
-   case "fire":r=255;y=24+wave*wave*155*height;b=14*wave;g*=.52+.48*wave;break;
+   case "fire":{
+    // Broad overlapping pools of firelight, rising along the side walls.
+    double rise=t-.95*height;
+    double drift=x+.055*sin(1.7*t+3*x)+.025*sin(2.6*t-4*x);
+    double bed=.5+.5*cos(3.1*(x-.5));
+    double large=.5+.27*sin(2.6*rise+5.1*drift)+.23*cos(3.4*rise-6.7*drift);
+    double tip=.5+.32*sin(5.2*rise+12*drift)+.18*cos(7.4*rise-16*drift);
+    double heat=.16*bed+.61*large+.23*tip;
+    double warmth=.38+.62*height;
+    r=255;y=36+warmth*(106*heat+77*heat*heat);b=3+35*heat*heat*heat;
+    g=strength/100.*(.39+.61*height*(2-height))*(.71+.29*heat);
+    break;
+   }
    case "ice":r=30+120*u;y=115+125*u;b=255;g*=.6+.4*u;break;
    case "hot":r=50+205*u;y=50+95*(1-u);b=255-185*u;break;
    case "red":r=255;y=28*wave;break;
@@ -88,12 +101,29 @@ final class Glow {
   long run=generation;
   tv.post("ambilight/power",new JSONObject().put("power","On"),tv.secret);
   tv.post("ambilight/mode",new JSONObject().put("current","manual"),tv.secret);
-  frame(kind,zones,0);scene=kind;
+  rate=0;frame(kind,zones,0);scene=kind;
   new Thread(()->{
-   long now=System.nanoTime();
+   boolean fire=kind.equals("fire");
+   long last=System.nanoTime(),sample=last;
+   double phase=0;
+   int frames=0;
    try{while(run==generation){
-    Thread.sleep(180);
-    synchronized(tv){if(run!=generation)return;frame(kind,zones,(System.nanoTime()-now)/1e9);}
+    // Include transport time in the 40 ms budget. Never queue obsolete frames.
+    long wait=fire?max(4000000L,40000000L-(System.nanoTime()-last)):180000000L;
+    Thread.sleep(wait/1000000L,(int)(wait%1000000L));
+    synchronized(tv){
+     if(run!=generation)return;
+     long now=System.nanoTime();
+     double elapsed=(now-last)/1e9;
+     phase+=fire?min(.065,elapsed):elapsed;
+     last=now;
+     frame(kind,zones,phase);
+     frames++;
+     long done=System.nanoTime();
+     if(done-sample>=2000000000L){
+      rate=(int)round(frames*1e9/(done-sample));sample=done;frames=0;
+     }
+    }
    }}catch(Exception ex){if(run==generation){scene="";fault="Philips перестал принимать команды. Выбери «Видео».";}}
   },"LumoGlow").start();
   return new JSONObject().put("scene",kind);

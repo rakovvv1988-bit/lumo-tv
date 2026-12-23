@@ -61,7 +61,7 @@ public class Bridge extends Service {
  }};
  JSONObject status()throws Exception{
   StatFs disk=new StatFs(Environment.getDataDirectory().getPath());
-  return new JSONObject().put("scene",glow==null?"":glow.scene).put("fault",glow==null?"":glow.fault).put("strength",glow==null?75:glow.strength).put("model",Build.MODEL).put("os",Build.VERSION.RELEASE).put("player",Main.player)
+  return new JSONObject().put("rate",glow==null?0:glow.rate).put("scene",glow==null?"":glow.scene).put("fault",glow==null?"":glow.fault).put("strength",glow==null?75:glow.strength).put("model",Build.MODEL).put("os",Build.VERSION.RELEASE).put("player",Main.player)
    .put("volume",audio.getStreamVolume(3)).put("muted",audio.isStreamMute(3)).put("paired",tv!=null&&tv.secret!=null)
    .put("total",disk.getTotalBytes()).put("free",disk.getAvailableBytes());
  }
