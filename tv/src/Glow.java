@@ -25,6 +25,12 @@ final class Glow {
   JSONObject range=brightness.getJSONObject("data").getJSONObject("slider_data");
   int lo=range.getInt("min"),hi=range.getInt("max"),step=max(1,range.optInt("step_size",1));
   if(hi<=lo)throw new Exception();
+  if(input.startsWith("live:")){
+   int target=min(hi,lo+step*round((hi-lo)*max(0,min(100,Integer.parseInt(input.substring(5))))/(100f*step)));
+   JSONObject update=new JSONObject().put("Nodeid",id).put("data",new JSONObject().put("value",target));
+   tv.post("menuitems/settings/update",new JSONObject().put("values",new JSONArray().put(new JSONObject().put("value",update))),tv.secret);
+   return new JSONObject().put("target",target);
+  }
   int want=-1;
   for(int n=0;n<2;n++){
    JSONObject entry=tv.post("menuitems/settings/current",new JSONObject().put("nodes",new JSONArray().put(new JSONObject().put("nodeid",id))),tv.secret).getJSONArray("values").getJSONObject(0);

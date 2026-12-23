@@ -69,7 +69,9 @@ final class Philips {
   if(!"SUCCESS".equals(r.optString("error_id")))throw new IOException();
   secret=pending;pending=null;prefs.edit().putString("secret",secret).apply();
  }
+ long lastColor;
  void send(String action,String val)throws Exception{
+  if(!action.equals("color"))lastColor=0;
   if(action.equals("key")){
    if(!val.matches("Cursor(Left|Right|Up|Down)|Home|Confirm|Back|Rewind|FastForward|PlayPause|Info|Options|ChannelStep(Up|Down)|Digit[0-9]|Standby|TV|Source|QuickMenu|AmbilightOnOff|VolumeUp|VolumeDown|Mute"))throw new IOException();
    post("input/key",new JSONObject().put("key",val),secret);
@@ -78,8 +80,9 @@ final class Philips {
    post("input/key",new JSONObject().put("unicode",val),secret);
   }else if(action.equals("color")){
    String[] parts=val.split(":");int rgb=android.graphics.Color.parseColor(parts[0]),v=Math.max(1,Math.min(100,Integer.parseInt(parts[1])));
-   post("ambilight/mode",new JSONObject().put("current","manual"),secret);
+   if(lastColor==0||android.os.SystemClock.elapsedRealtime()-lastColor>1200)post("ambilight/mode",new JSONObject().put("current","manual"),secret);
    post("ambilight/cached",new JSONObject().put("r",((rgb>>16)&255)*v/100).put("g",((rgb>>8)&255)*v/100).put("b",(rgb&255)*v/100),secret);
+   lastColor=android.os.SystemClock.elapsedRealtime();
   }else if(action.equals("light")){
    if(!val.matches("STANDARD|VIVID|NATURAL|GAME|AUDIO|OFF"))throw new IOException();
    post("ambilight/power",new JSONObject().put("power",val.equals("OFF")?"Off":"On"),secret);

@@ -36,7 +36,7 @@ function render(){
  $('#storage').hidden=!live;
  if(live){$('#storage').innerHTML='<p></p><progress></progress>';$('#storage p').textContent='Доступно '+(info.free/1073741824).toFixed(1)+' из '+(info.total/1073741824).toFixed(1)+' ГБ';$('progress').max=info.total;$('progress').value=info.total-info.free}
  $('#player').textContent=live?info.player:'';
- if(!demo)sceneView(live?info.scene||'':'');
+ if(!demo&&!inflight&&!waiting.length)sceneView(live?info.scene||'':'');
 }
 async function rpc(action,value=''){
  if(!local)throw Error('Нужна домашняя сеть');
@@ -86,7 +86,6 @@ const actions={
  type(){const t=$('#text').value.trim();if(t)return execute('text',t,'Текст передан')},
  more(){if(ready())show('Ещё','<div class="grid">'+key('QuickMenu','Быстрое меню')+key('Options','Опции')+key('Info','Информация')+key('TV','Телевидение')+key('AmbilightOnOff','Ambilight')+key('Source','Входы')+'</div>'+btn('youtube','YouTube'))},
  openSettings:()=>execute('settings'),youtube:()=>execute('youtube'),apps:()=>execute('apps'),storage:()=>execute('storage'),
- color(){if(demo)sceneView('');return execute('color',$('#paint').value+':'+$('#intensity').value,'Свой цвет')},
  send(){let url;try{url=new URL($('#url').value);if(url.protocol!=='https:'||url.username||url.password)throw Error()}catch{return toast('Нужна прямая ссылка https://…')};return execute('video',url.href,'Запрос воспроизведения')},
  stop(){mirror?.close();return execute('stop','','Остановка')},
  mirror(){if(!ready())return;if(demo)return toast('Демо · Для передачи нужен телевизор');mirror=window.open(SITE+'mirror.html#'+location.host,'lumoShare');$('#mirrorNote').textContent=mirror?'Вернись сюда после завершения показа.':'Разреши всплывающие окна в Safari.'}
@@ -111,7 +110,7 @@ async function level(v=''){
  if(!ready())return;
  if(activeScene){$('#levelNote').textContent='Для сцены используй ползунок под палитрой.';return}
  const seq=++readVersion;
- $('#level').disabled=true;$('#levelNote').textContent='Проверяю яркость…';
+ $('#levelNote').textContent='Проверяю яркость…';
  try{
  const r=demo?{level:Number(v||60)}:await rpc('level',v);
  if(seq!==readVersion)return;
@@ -121,19 +120,90 @@ async function level(v=''){
  }catch(e){if(seq===readVersion){resetLevel();$('#levelNote').textContent=e.message||'Philips не вернул значение яркости.'}}
 }
 actions.readLevel=()=>level();
-$('#level').oninput=e=>$('#actual').textContent=e.target.value+'%';
-$('#level').onchange=e=>level(e.target.value);
 $('#scenes').innerHTML=Object.entries(scenes).map(([k,t])=>'<button data-scene="'+k+'" style="--h:'+hues[k]+'">'+t+'</button>').join('');
 $('#scenes').onclick=async e=>{
  const k=e.target.dataset.scene;if(!k||!ready())return;
- try{const r=demo?{scene:k}:await rpc('scene',k+':'+$('#strength').value);if(r.needPair)return connect();info.fault='';sceneView(r.scene);if(!demo)await refresh()}catch(err){$('#sceneNote').textContent=err.message}
+ await switchMode();try{const r=demo?{scene:k}:await rpc('scene',k+':'+$('#strength').value);if(r.needPair)return connect();info.fault='';sceneView(r.scene);if(!demo)await refresh()}catch(err){$('#sceneNote').textContent=err.message}
 };
-$('#strength').oninput=e=>$('#spct').textContent=e.target.value+'%';
-$('#strength').onchange=e=>{if(activeScene)execute('strength',e.target.value,'Яркость сцены').catch(err=>toast(err.message))};
 const lights={STANDARD:'Видео',NATURAL:'Природа',GAME:'Игра',VIVID:'Яркий',AUDIO:'Музыка',OFF:'Выключить'};
 $('#styles').innerHTML=Object.entries(lights).map(([v,t])=>'<button data-light="'+v+'">'+t+'</button>').join('');
 function paint(){let v=$('#paint').value;$('#tv').style.setProperty('--left',v);$('#tv').style.setProperty('--right',v);$('#tv').style.opacity=.3+.007*$('#intensity').value;$('#pct').textContent=$('#intensity').value+'%'}
-$('#paint').oninput=$('#intensity').oninput=paint;
+const palette=$('#palette'),swatch=$('#paint'),cursor=$('#cursor');
+let finger=null, waiting=[], inflight=false, nextAt=0, clock, edit=0, dim=0;
+function rgbAt(x,y){
+ const c=1-y,h=x*6;
+ return '#'+[5,3,1].map(n=>{const k=(h+n)%6;return Math.round(255*(1-c*Math.max(0,Math.min(1,k,4-k)))).toString(16).padStart(2,'0')}).join('');
+}
+function preview(){
+ paint();$('#hex').textContent=swatch.value.toUpperCase();
+ $('#sample').style.background=swatch.value;
+}
+function enqueue(action,value){
+ if(!live||demo)return;
+ const item={action,value,id:++edit};
+ waiting=waiting.filter(q=>q.action!==action);
+ waiting.push(item);
+ drain();
+}
+async function drain(){
+ if(inflight||!waiting.length)return;
+ clearTimeout(clock);
+ if(Date.now()<nextAt){clock=setTimeout(drain,nextAt-Date.now());return}
+ const q=waiting.shift();
+ if(!live||demo){waiting=[];return}
+ inflight=true;nextAt=Date.now()+95;
+ try{
+ const r=await rpc(q.action,q.value);
+ if(r.needPair){waiting=[];connect();return}
+ if(q.action==='color'){info.scene='';info.fault='';sceneView('')}
+ if(edit===q.id)$('#liveNote').textContent='Команда отправлена';
+ }catch(e){if(edit===q.id){$('#liveNote').textContent=e.message;toast(e.message)}}
+ finally{inflight=false;drain()}
+}
+async function switchMode(){
+ clearTimeout(dim);waiting=[];edit++;readVersion++;
+ while(inflight)await new Promise(r=>setTimeout(r,25));
+}
+function choose(){
+ preview();
+ if(!live&&!demo){$('#liveNote').textContent='Предпросмотр · подключи ТВ для передачи';return}
+ if(demo){sceneView('');$('#liveNote').textContent='Демо · предпросмотр';return}
+ $('#liveNote').textContent='Передаю цвет…';
+ enqueue('color',swatch.value+':'+$('#intensity').value);
+}
+let px=.53,py=.26;
+function position(x,y){
+ px=Math.max(0,Math.min(1,x));py=Math.max(0,Math.min(1,y));
+ cursor.style.left=px*100+'%';cursor.style.top=py*100+'%';
+ swatch.value=rgbAt(px,py);choose();
+}
+function point(e){
+ const b=palette.getBoundingClientRect();
+ position((e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
+}
+palette.onpointerdown=e=>{if(finger!==null)return;finger=e.pointerId;palette.setPointerCapture(finger);point(e)};
+palette.onpointermove=e=>{if(e.pointerId===finger)point(e)};
+palette.onpointerup=e=>{if(e.pointerId===finger){point(e);finger=null}};
+palette.onlostpointercapture=palette.onpointercancel=e=>{if(e.pointerId===finger)finger=null};
+palette.onkeydown=e=>{const m={ArrowRight:[.005,0],ArrowLeft:[-.005,0],ArrowUp:[0,-.02],ArrowDown:[0,.02]}[e.key];if(m){e.preventDefault();position(px+m[0],py+m[1])}};
+$('#intensity').oninput=choose;
+$('#strength').oninput=e=>{
+ $('#spct').textContent=e.target.value+'%';
+ if(activeScene){info.strength=Number(e.target.value);enqueue('strength',e.target.value)}
+};
+$('#level').oninput=e=>{
+ const value=e.target.value;
+ ++readVersion;$('#actual').textContent=value+'%';
+ $('#levelNote').textContent=demo?'Демо · яркость режима':'Меняю яркость…';
+ clearTimeout(dim);enqueue('dim',value);
+ const id=edit;
+ if(live)dim=setTimeout(async()=>{
+ while(inflight||waiting.length)await new Promise(r=>setTimeout(r,40));
+ if(id===edit&&!activeScene&&live)await level();
+ },450);
+};
+preview();
+
 let queue=Promise.resolve(),pending=0;
 function sendKey(k,label){if(!ready()||pending>=4)return;pending++;queue=queue.then(()=>execute('key',k,label||names[k]||k)).catch(e=>toast(e.message)).finally(()=>pending--)}
 document.addEventListener('click',async e=>{
@@ -141,7 +211,7 @@ document.addEventListener('click',async e=>{
  try{
  if(tab){all('section').forEach(s=>s.hidden=s.id!==tab);all('nav button').forEach(n=>n.classList.toggle('current',n===b));scrollTo(0,0);if(tab==='system')await refresh();if(tab==='light'&&(live||demo))await actions.readLevel();return}
  if(k){if(dialog.open&&!b.closest('.digits'))dialog.close();return sendKey(k,b.textContent||names[k])}
- if(light){if(!ready())return;await execute('light',light,lights[light]);if(demo)sceneView('');resetLevel();return}
+ if(light){if(!ready())return;await switchMode();await execute('light',light,lights[light]);if(demo)sceneView('');resetLevel();return}
  if(a){b.disabled=true;await actions[a]()}
  }catch(err){toast(err.message)}finally{b.disabled=false}
 });

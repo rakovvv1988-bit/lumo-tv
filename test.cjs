@@ -11,7 +11,7 @@ w.fetch=async (u,r)=>{
  if(action==='login')auth=value==='123456';
  if(!auth)return {status:401,json:async()=>({error:'Введите код'})};
  if(action==='grant')paired=value==='4826';if(action==='forget')auth=false;
- return {status:200,json:async()=>({level:70,scene:action==='scene'?'fire':'',strength:75,volume:14,total:10e9,free:2e9,os:'11',model:'TV',paired})};
+ return {status:200,json:async()=>({level:70,scene:log.some(x=>x[0]==='scene')?'fire':'',strength:75,volume:14,total:10e9,free:2e9,os:'11',model:'TV',paired})};
 };
 w.eval(read('app.js'));await nap();
 const el=q=>w.document.querySelector(q);
@@ -23,9 +23,17 @@ return {w,el,click:async q=>{assert.ok(el(q),q);el(q).click();await nap()}}
  await click('[data-do=demo]');await click('[data-key=VolumeUp]');assert.equal(el('#vol').textContent,'19');await click('[data-do=touch]');assert.ok(!el('#touch').hidden);assert.equal(log.length,0);w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/#123456'));assert.ok(el('#link.live'));assert.equal(w.location.hash,'');
  await click('[data-do=pair]');el('#pin').value='4826';await click('[data-do=grant]');assert.ok(paired);
- for(const q of ['[data-key=VolumeUp]','[data-key=Confirm]','[data-tab=light]','[data-light=GAME]','[data-do=color]','[data-tab=cast]'])await click(q);
+ for(const q of ['[data-key=VolumeUp]','[data-key=Confirm]','[data-tab=light]','[data-light=GAME]','[data-tab=cast]'])await click(q);
  el('#url').value='http://bad';await click('[data-do=send]');assert.ok(!log.some(x=>x[0]==='video'));
- el('#url').value='https://example.org/a.mp4';await click('[data-do=send]');await click('[data-tab=system]');assert.ok(!el('[data-do=apps]'));assert.ok(!el('#storage').hidden);await click('[data-tab=light]');assert.equal(el('#actual').textContent,'70%');await click('[data-scene=fire]');assert.ok(log.find(x=>x[0]==='scene'&&x[1]==='fire:75'));await click('[data-tab=remote]');await click('[data-do=voice]');assert.equal(w.document.activeElement.id,'text');w.close();
+ el('#url').value='https://example.org/a.mp4';await click('[data-do=send]');await click('[data-tab=system]');assert.ok(!el('[data-do=apps]'));assert.ok(!el('#storage').hidden);await click('[data-tab=light]');assert.equal(el('#actual').textContent,'70%');const delay=ms=>new Promise(r=>setTimeout(r,ms));
+ const slide=(id,v)=>{el(id).value=v;el(id).dispatchEvent(new w.Event('input'))};
+ for(let i=1;i<=86;i++)slide('#level',i);await delay(220);
+ assert.equal(log.filter(x=>x[0]==='dim').at(-1)[1],'86');
+ const pad=el('#palette');pad.getBoundingClientRect=()=>({left:0,top:0,width:300,height:100});pad.setPointerCapture=()=>{};
+ const point=x=>({pointerId:1,clientX:x,clientY:0});
+ pad.onpointerdown(point(0));assert.equal(el("#paint").value,"#ff0000");pad.onpointermove(point(100));assert.equal(el("#paint").value,"#00ff00");for(let i=1;i<200;i++)pad.onpointermove(point(i));pad.onpointerup(point(200));slide('#intensity',42);await delay(250);
+ const colors=log.filter(x=>x[0]==='color');assert.ok(colors.length<=3);assert.equal(colors.at(-1)[1],'#0000ff:42');
+ await click('[data-scene=fire]');assert.ok(log.find(x=>x[0]==='scene'&&x[1]==='fire:75'));for(let i=1;i<90;i++)slide('#strength',i);await delay(250);assert.equal(log.filter(x=>x[0]==='strength').at(-1)[1],'89');await click('[data-tab=remote]');await click('[data-do=voice]');assert.equal(w.document.activeElement.id,'text');w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/'));assert.ok(el('#link.live'));assert.ok(!el('dialog').open);
  assert.equal(log.filter(x=>x[0]==='login').length,1);await click('#link');await click('[data-do=forget]');w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/'));assert.ok(el('#code'));w.close();

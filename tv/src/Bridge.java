@@ -108,8 +108,9 @@ public class Bridge extends Service {
     if(a.equals("pair"))tv.pair();
     else if(a.equals("grant"))tv.grant(v);
     else if(tv.secret==null)return new JSONObject().put("needPair",true);
-    else if(a.equals("level"))return glow.level(v);
-    else if(a.equals("scene"))return glow.start(v);
+    else if(a.equals("level"))return glow.level("");
+    else if(a.equals("dim"))return glow.level("live:"+v);
+    else if(a.equals("scene")){tv.lastColor=0;return glow.start(v);}
     else if(a.equals("strength"))glow.strength=Math.min(100,Math.max(1,Integer.parseInt(v)));
     else{if(a.equals("light")||a.equals("color")||v.equals("Standby")||v.equals("AmbilightOnOff"))glow.stop();tv.send(a,v);}
    }catch(Exception e){return err(a.equals("grant")?"Проверь код Philips или запроси новый PIN.":a.equals("pair")?"Philips не ответил на запрос PIN. Проверь доступность JointSPACE v6 на этой прошивке.":"Philips не подтвердил команду. Проверь сопряжение и поддержку этой функции.");}

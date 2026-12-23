@@ -29,7 +29,11 @@
 <div class="grid" id="styles"></div>
 <div class="card"><h2>Яркость Ambilight</h2><label for="level">Текущий режим <output id="actual">—</output></label><input id="level" type="range" min="0" max="100" step="1" disabled><p id="levelNote">Считай значение с ТВ. Режим останется прежним.</p><button class="secondary" data-do="readLevel">Узнать яркость</button></div>
 <div class="card"><h2>Сцены</h2><p id="sceneNote">Выбери переливы для трёх сторон ТВ.</p><div class="grid" id="scenes"></div><label for="strength">Яркость сцены <output id="spct">75%</output></label><input id="strength" type="range" min="1" max="100" value="75"><button class="secondary" data-light="STANDARD">Остановить и вернуть видео</button></div>
-<div class="card"><label for="paint">Свой цвет <input id="paint" type="color" value="#42d2f6"></label><label for="intensity">Яркость цвета <output id="pct">80%</output></label><input id="intensity" type="range" min="1" value="80" max="100"><button class="primary" data-do="color">Применить цвет</button></div>
+<div class="card"><div class="paletteHead"><h2>Свой цвет</h2><output id="hex"></output><span id="sample"></span></div>
+<input type="hidden" id="paint" value="#42d2f6">
+<div id="palette" tabindex="0" role="group" aria-label="Оттенок по горизонтали, насыщенность по вертикали. Перемещай указатель пальцем или стрелками."><span id="cursor"></span></div>
+<label for="intensity">Яркость цвета <output id="pct">80%</output></label><input id="intensity" type="range" min="1" value="80" max="100">
+<p id="liveNote">Веди пальцем по палитре. Цвет меняется сразу.</p></div>
 <p>Режимы зависят от прошивки Philips. Для управления нужен PIN телевизора.</p></section>
 <section id="cast" hidden><small>ВИДЕО И ЗВУК</small><h1>Трансляция</h1>
 <div class="card"><b data-i="cast"></b><h2>Видео по ссылке</h2><p>Вставь прямую HTTPS-ссылку на MP4 или HLS. Видео откроется в Lumo на телевизоре. Страницы онлайн-кинотеатров и потоки с защитой не поддерживаются.</p>
@@ -41,7 +45,7 @@
 <div id="storage" hidden></div><button class="secondary" data-do="connect">Настроить подключение</button></div>
 <div class="card"><h2>Быстрый доступ</h2><button class="secondary" data-tab="light">Яркость и сцены Ambilight</button><button class="secondary" data-do="voice">Диктовка с iPhone</button>
 <details><summary>Как запустить диагностику Philips</summary><p>На пульте открой «Ещё» → «Быстрое меню». На ТВ выбери «Справка» → «Диагностика телевизора» → «Запуск». По окончании Philips очистит кэш и закроет неиспользуемые приложения.</p></details></div>
-<div class="card"><h2>Пульт на iPhone</h2><p>Открой подключённый пульт в Safari и нажми «Поделиться» → «На экран Домой». QR-код доступен в Lumo на ТВ.</p><a id="download" href="./Lumo-TV.apk" download>Скачать APK для Android TV</a><p>Версия 0.2 · Домашняя сеть</p></div></section>
+<div class="card"><h2>Пульт на iPhone</h2><p>Открой подключённый пульт в Safari и нажми «Поделиться» → «На экран Домой». QR-код доступен в Lumo на ТВ.</p><a id="download" href="./Lumo-TV.apk" download>Скачать APK для Android TV</a><p>Версия 0.3 · Домашняя сеть</p></div></section>
 </main>
 <nav><button class="current" data-tab="remote"><b data-i="remote"></b>Пульт</button><button data-tab="light"><b data-i="sun"></b>Ambilight</button><button data-tab="cast"><b data-i="cast"></b>Трансляция</button><button data-tab="system"><b data-i="settings"></b>Система</button></nav>
 </div><dialog><div class="sheet"><button id="x" aria-label="Закрыть" data-i="x"></button><div id="content"></div></div></dialog><div id="notice" role="status"></div>

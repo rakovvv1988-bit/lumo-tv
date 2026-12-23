@@ -47,3 +47,10 @@ progress{width:100%;height:12px;accent-color:#92eaff}
 #scenes button:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--h);box-shadow:0 0 10px var(--h);flex-shrink:0}
 #scenes button[aria-pressed=true]{border-color:var(--h);background-color:#ffffff14}
 #level:disabled{opacity:.35}output{color:var(--a)}
+.paletteHead{display:flex;align-items:center;gap:12px}
+#sample{width:34px;height:34px;border-radius:12px;border:1px solid #fff4}
+#hex{margin-left:auto;font:14px ui-monospace,monospace;color:#d1dbeb}
+#palette{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:170px;margin:20px 0;border-radius:16px;background:linear-gradient(transparent,#fff),linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
+#cursor{position:absolute;top:26%;left:53%;width:26px;height:26px;border-radius:50%;border:3px solid white;box-shadow:0 1px 5px #0009,inset 0 0 0 1px #0004;transform:translate(-50%,-50%);pointer-events:none}
+#liveNote{font-size:13px;margin:8px 0 0}
+#light input[type=range]{height:42px;touch-action:pan-y}
