@@ -78,14 +78,29 @@ final class Glow {
   if(kind.matches("red|blue|green"))g*=.5+.5*u;
   return new int[]{(int)(r*g),(int)(y*g),(int)(b*g)};
  }
- void frame(String kind,JSONObject zones,double time)throws Exception{
+ // 32 RGB samples per frame, evenly spaced from lower left to lower right.
+ static int[] sample(byte[] clip,double t,double x,int strength){
+  int frames=clip.length/96;
+  double pos=max(0,min(31,x*31)),phase=(t*12)%frames;
+  int i=(int)pos,j=min(31,i+1),a=(int)phase*96,b=((int)phase+1)%frames*96;
+  double fx=pos-i,ft=phase-floor(phase);
+  int[] out=new int[3];
+  for(int c=0;c<3;c++){
+   int u=i*3+c,v=j*3+c;
+   double first=(clip[a+u]&255)*(1-fx)+(clip[a+v]&255)*fx;
+   double next=(clip[b+u]&255)*(1-fx)+(clip[b+v]&255)*fx;
+   out[c]=(int)round((first*(1-ft)+next*ft)*strength/100.);
+  }
+  return out;
+ }
+ void frame(String kind,JSONObject zones,double time,byte[] clip)throws Exception{
   JSONObject layer=new JSONObject();
   for(String side:new String[]{"left","top","right"}){
    int count=zones.getInt(side);JSONObject pixel=new JSONObject();
    for(int i=0;i<count;i++){
     double f=count==1?1:i/(count-1.);
     boolean left=side.equals("left"),top=side.equals("top");
-    int[] c=rgb(kind,time,top?f:left?(f-1)*.52:1+(1-f)*.52,top?1:f,strength);
+    int[] c=clip!=null?sample(clip,time,top?.25+.5*f:left?.25*f:1-.25*f,strength):rgb(kind,time,top?f:left?(f-1)*.52:1+(1-f)*.52,top?1:f,strength);
     pixel.put(""+i,new JSONObject().put("r",c[0]).put("g",c[1]).put("b",c[2]));
    }
    layer.put(side,pixel);
@@ -94,16 +109,19 @@ final class Glow {
  }
  JSONObject start(String input)throws Exception{
   String[] p=input.split(":");String kind=p[0];
-  if(!kind.matches("fire|ice|hot|red|blue|green"))throw new Exception();
+  final byte[] clip=p.length==3?android.util.Base64.decode(p[2],android.util.Base64.NO_WRAP):null;
+  if(clip!=null){
+   if(!kind.matches("[a-z][a-z0-9_]{0,23}")||clip.length<192||clip.length>46080||clip.length%96!=0)throw new Exception();
+  }else if(!kind.matches("fire|ice|hot|red|blue|green"))throw new Exception();
   JSONObject zones=tv.post("ambilight/topology",null,tv.secret);
   for(String side:new String[]{"left","top","right"})if(zones.optInt(side)<1||zones.optInt(side)>256)return Bridge.err("Philips не сообщил зоны всех трёх сторон. Сцена не запущена.");
   stop();strength=max(1,min(100,Integer.parseInt(p[1])));
   long run=generation;
   tv.post("ambilight/power",new JSONObject().put("power","On"),tv.secret);
   tv.post("ambilight/mode",new JSONObject().put("current","manual"),tv.secret);
-  rate=0;frame(kind,zones,0);scene=kind;
+  rate=0;frame(kind,zones,0,clip);scene=kind;
   new Thread(()->{
-   boolean fire=kind.equals("fire");
+   boolean fire=clip!=null||kind.equals("fire");
    long last=System.nanoTime(),sample=last;
    double phase=0;
    int frames=0;
@@ -117,7 +135,7 @@ final class Glow {
      double elapsed=(now-last)/1e9;
      phase+=fire?min(.065,elapsed):elapsed;
      last=now;
-     frame(kind,zones,phase);
+     frame(kind,zones,phase,clip);
      frames++;
      long done=System.nanoTime();
      if(done-sample>=2000000000L){

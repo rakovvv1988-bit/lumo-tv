@@ -1,4 +1,7 @@
 'use strict';
+const MOBILE=701;
+let touched=false;
+for(const event of ['pointerdown','keydown','input'])document.addEventListener(event,()=>{touched=true},{capture:true});
 const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)];
 const SITE='https://rakovvv1988-bit.github.io/lumo-tv/';
 const local=location.port==='8787' && location.protocol==='http:';
@@ -27,6 +30,12 @@ const key=(a,t)=>'<button data-key="'+a+'">'+t+'</button>';
 const store={get(k){try{return localStorage.getItem('lumo1.'+k)||''}catch{return ''}},set(k,v){try{localStorage.setItem('lumo1.'+k,v)}catch{}}};
 let token=local;
 function render(){
+ $('#webUpdate').hidden=!live||demo;
+ $('#webVersion').textContent='Мобильный пульт · '+MOBILE;
+ const newer=info.mobile>MOBILE;
+ $('#webStatus').textContent=newer?'Готова версия '+info.mobile+'. Она откроется при следующем запуске.':info.updateState||'';
+ $('[data-do=reloadWeb]').hidden=!newer;
+ if(newer&&!Array.from(document.querySelectorAll('input[type="text"],input[type="url"],textarea')).some(i=>i.value)&&live&&!demo&&!touched&&!dialog.open&&!document.hidden&&!mirror&&!location.hash)location.reload();
  $('#sharing').hidden=live&&!!info.guest;
  $('[data-do=revoke]').hidden=!live||demo;
  link.className=demo?'demo':live?'live':'';
@@ -79,6 +88,8 @@ function endInvite(){
 }
 dialog.addEventListener('close',endInvite);
 const actions={
+ async checkWeb(){info=await rpc('checkWeb');render()},
+ reloadWeb(){location.reload()},
  async invite(){
   if(!live||demo)return show('Семейный доступ','<p>Открой подключённый пульт в домашней сети. Здесь появится QR-код для второго телефона.</p>');
   endInvite();
@@ -126,6 +137,25 @@ window.addEventListener('message',async e=>{
  try{if(e.data?.offer){await rpc('offer',e.data.offer);for(let n=0;n<40;n++){await new Promise(r=>setTimeout(r,500));const v=await rpc('answer');if(v.answer){e.source.postMessage(v,e.origin);return}}throw Error('Открой Lumo на телевизоре и повтори.')}
  if(e.data?.stop)await rpc('stop')}catch(err){e.source.postMessage({error:err.message},e.origin)}
 });
+// The phone prepares one seamless 30-second loop. The TV interpolates it offline.
+function scenePayload(k,level){
+ if(k!=='fire'||!info.mobile)return k+':'+level;
+ let bytes='';
+ const {sin,cos,PI,round}=Math;
+ for(let f=0;f<360;f++){
+  const t=2*PI*f/360;
+  for(let i=0;i<32;i++){
+   const p=i/31,h=Math.min(1,4*p,4*(1-p)),x=2*p-.5;
+   const rise=t-.20*h,d=x+.055*sin(8*t+3*x)+.025*sin(12*t-4*x);
+   const bed=.5+.5*cos(3.1*(x-.5));
+   const large=.5+.27*sin(12*rise+5.1*d)+.23*cos(16*rise-6.7*d);
+   const tip=.5+.32*sin(25*rise+12*d)+.18*cos(35*rise-16*d);
+   const heat=.16*bed+.61*large+.23*tip,g=(.39+.61*h*(2-h))*(.71+.29*heat);
+   bytes+=String.fromCharCode(round(255*g),round((36+(.38+.62*h)*(106*heat+77*heat*heat))*g),round((3+35*heat**3)*g));
+  }
+ }
+ return k+':'+level+':'+btoa(bytes);
+}
 const scenes={fire:'Камин',ice:'Холодный лёд',hot:'Горячий лёд',red:'Красный',blue:'Синий',green:'Зелёный'};
 const hues={fire:'#ff6e21',ice:'#67deff',hot:'#f58cfa',red:'#f74853',blue:'#4476ff',green:'#37d893'};
 let activeScene='',readVersion=0;
@@ -154,7 +184,7 @@ actions.readLevel=()=>level();
 $('#scenes').innerHTML=Object.entries(scenes).map(([k,t])=>'<button data-scene="'+k+'" style="--h:'+hues[k]+'">'+t+'</button>').join('');
 $('#scenes').onclick=async e=>{
  const k=e.target.dataset.scene;if(!k||!ready())return;
- await switchMode();try{const r=demo?{scene:k}:await rpc('scene',k+':'+$('#strength').value);if(r.needPair)return connect();info.fault='';sceneView(r.scene);if(!demo)await refresh()}catch(err){$('#sceneNote').textContent=err.message}
+ await switchMode();try{const r=demo?{scene:k}:await rpc('scene',scenePayload(k,$('#strength').value));if(r.needPair)return connect();info.fault='';sceneView(r.scene);if(!demo)await refresh()}catch(err){$('#sceneNote').textContent=err.message}
 };
 const lights={STANDARD:'Видео',NATURAL:'Природа',GAME:'Игра',VIVID:'Яркий',AUDIO:'Музыка',OFF:'Выключить'};
 $('#styles').innerHTML=Object.entries(lights).map(([v,t])=>'<button data-light="'+v+'">'+t+'</button>').join('');
@@ -291,6 +321,9 @@ if(local){
   rpc('join',c.slice(5)).then(async()=>{token=true;await refresh();toast('Пульт подключён')}).catch(e=>show('Подключение', '<p id="joinError"></p>'+btn('retry','Проверить подключение'))||($('#joinError').textContent=e.message));
  }else refresh().catch(()=>{connect();if(/^\d{6}$/.test(c)){$('#code').value=c;actions.login().catch(e=>toast(e.message))}});
  setInterval(()=>{if(!document.hidden&&token&&!demo&&!pending)refresh().catch(()=>{})},7000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token&&!demo)refresh().catch(()=>{})})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token&&!demo){
+  if(!dialog.open&&!pending&&!inflight&&!waiting.length&&!mirror&&!document.querySelector('input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=hidden]):focus'))touched=false;
+  refresh().catch(()=>{})
+ }})
 }else if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 render();

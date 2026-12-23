@@ -22,6 +22,7 @@ public class Bridge extends Service {
  Handler h=new Handler(Looper.getMainLooper());
  Server server;
  AudioManager audio;
+ Updates updates;
  Philips tv; Glow glow;
  SharedPreferences prefs;
  static String code(){return String.format(Locale.US,"%06d",rng.nextInt(1000000));}
@@ -38,7 +39,7 @@ public class Bridge extends Service {
   prefs=getSharedPreferences("private",0);prefs.edit().putBoolean("start",true).apply();
   pin=code();audio=getSystemService(AudioManager.class);
   try{tv=new Philips(prefs);glow=new Glow(tv);}catch(Exception ignored){}
-  check.run();
+  updates=new Updates(this);check.run();
  }
  public int onStartCommand(Intent i,int flags,int id){return START_STICKY;}
  public void onDestroy(){if(glow!=null)glow.stop();h.removeCallbacksAndMessages(null);if(server!=null)server.stop();host="";pin="";super.onDestroy();}
@@ -51,7 +52,7 @@ public class Bridge extends Service {
  }
  final Runnable check=new Runnable(){public void run(){
   try{
-   String a=address();if(!a.equals(host)||server==null){
+   String a=address();if(!a.isEmpty())updates.poll(false);if(!a.equals(host)||server==null){
     if(server!=null){server.stop();server=null;}host="";
     if(a.isEmpty())error="Подключи Wi-Fi или Ethernet";
     else{Server s=new Server(a);s.start(5000,false);server=s;host=a;error="";}
@@ -61,7 +62,7 @@ public class Bridge extends Service {
  }};
  JSONObject status()throws Exception{
   StatFs disk=new StatFs(Environment.getDataDirectory().getPath());
-  return new JSONObject().put("rate",glow==null?0:glow.rate).put("scene",glow==null?"":glow.scene).put("fault",glow==null?"":glow.fault).put("strength",glow==null?75:glow.strength).put("model",Build.MODEL).put("os",Build.VERSION.RELEASE).put("player",Main.player)
+  return new JSONObject().put("mobile",updates.version()).put("updateState",updates.state).put("rate",glow==null?0:glow.rate).put("scene",glow==null?"":glow.scene).put("fault",glow==null?"":glow.fault).put("strength",glow==null?75:glow.strength).put("model",Build.MODEL).put("os",Build.VERSION.RELEASE).put("player",Main.player)
    .put("volume",audio.getStreamVolume(3)).put("muted",audio.isStreamMute(3)).put("paired",tv!=null&&tv.secret!=null)
    .put("total",disk.getTotalBytes()).put("free",disk.getAvailableBytes());
  }
@@ -69,6 +70,7 @@ public class Bridge extends Service {
  <T> T ui(Callable<T> c)throws Exception{FutureTask<T> f=new FutureTask<>(c);h.post(f);return f.get(3,TimeUnit.SECONDS);}
  JSONObject command(String a,String v)throws Exception{
   Main old=Main.active.get();
+  if(a.equals("checkWeb")){updates.poll(true);return status();}
   if(a.equals("status"))return status();
   if(a.equals("answer")){if(Main.answer.equals("error"))return err("Приёмник не поддерживает поток");return new JSONObject().put("answer",Main.answer);}
   if(a.equals("stop")){if(old!=null)ui(()->{if(old.video!=null||old.web!=null)old.home();return true;});return status();}
@@ -173,7 +175,7 @@ public class Bridge extends Service {
     if(s.getMethod()==Method.GET){
      if(path.equals("/"))path="/index.html";
      if(!path.matches("/(index[.]html|style[.]css|app[.]js|icon[.]svg|icon[.]png|small[.]png|app[.]webmanifest)"))return reply(Status.NOT_FOUND,err("Нет файла"));
-     InputStream in=getAssets().open(path.substring(1));String mime=path.endsWith("html")?"text/html; charset=utf-8":path.endsWith("css")?"text/css; charset=utf-8":path.endsWith("js")?"application/javascript; charset=utf-8":path.endsWith("svg")?"image/svg+xml":path.endsWith("png")?"image/png":"application/manifest+json";
+     InputStream in=updates.asset(path.substring(1),path.equals("/index.html")?null:s.getParms().get("rev"));String mime=path.endsWith("html")?"text/html; charset=utf-8":path.endsWith("css")?"text/css; charset=utf-8":path.endsWith("js")?"application/javascript; charset=utf-8":path.endsWith("svg")?"image/svg+xml":path.endsWith("png")?"image/png":"application/manifest+json";
      Response r=newFixedLengthResponse(Status.OK,mime,in,in.available());r.addHeader("Cache-Control","no-store");r.addHeader("X-Frame-Options","DENY");r.addHeader("Referrer-Policy","no-referrer");r.addHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");return r;
     }
     if(!path.equals("/api")||s.getMethod()!=Method.POST||!"1".equals(headers.get("x-lumo"))||!("http://"+authority).equals(headers.get("origin")))return reply(Status.FORBIDDEN,err("Запрос отклонён"));

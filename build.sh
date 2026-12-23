@@ -4,6 +4,9 @@ export PATH="$PWD/dev/android-15:$PATH"
 JAR="$PWD/dev/android-35/android.jar"
 mkdir -p work/classes work/dex work/assets
 cp {index.html,style.css,app.js,icon.svg,icon.png,small.png,app.webmanifest} tv/assets/* tv/*LICENSE* work/assets/
+# Pin fallback assets to one coherent revision, even during the first download.
+sed -i -E 's/const MOBILE=[0-9]+;/const MOBILE=700;/' work/assets/app.js
+sed -i 's/"style.css"/"style.css?rev=700"/;s/"app.js"/"app.js?rev=700"/' work/assets/index.html
 aapt package -f -M tv/AndroidManifest.xml -S tv/res -A work/assets -I "$JAR" -F work/base.apk
 java -jar dev/ecj.jar -nowarn -1.8 -proc:none -encoding UTF-8 -bootclasspath "$JAR" -classpath "dev/zxing.jar:dev/http.jar:dev/android-15/core-lambda-stubs.jar" -d work/classes tv/src/*.java
 (cd work/classes;zip -q -r ../app.jar .)
