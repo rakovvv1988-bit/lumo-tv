@@ -19,7 +19,7 @@ all('[data-i]').forEach(n=>n.innerHTML='<svg viewBox="0 0 24 24" fill="none" str
 const dialog=$('dialog'), link=$('#link');
 let demo=false, live=false, info={}, demoVolume=18,timer,mirror;
 function toast(msg){clearTimeout(timer);let el=dialog.open?$('#feedback'):$('#notice');el.textContent=msg;timer=setTimeout(()=>el.textContent='',3600)}
-function show(title,html){$('#notice').textContent='';$('#content').innerHTML='<h2>'+title+'</h2>'+html+'<p id="feedback" role="status"></p>';if(!dialog.open)dialog.showModal()}
+function show(title,html){$('#notice').textContent='';$('#content').innerHTML='<h2>'+title+'</h2>'+html+'<p id="feedback" role="status"></p>';bindTicks(dialog);if(!dialog.open)dialog.showModal()}
 $('#x').onclick=()=>dialog.close();
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 const btn=(a,t,cls='secondary')=>'<button class="'+cls+'" data-do="'+a+'">'+t+'</button>';
@@ -237,6 +237,36 @@ $('#level').oninput=e=>{
 preview();
 
 let queue=Promise.resolve(),pending=0;
+const feedbackSwitch=$('#haptic');
+let ticks=true;
+try{ticks=localStorage.getItem('lumo.ticks')!=='off'}catch{}
+function paintTicks(){
+ feedbackSwitch.setAttribute('aria-checked',String(ticks));
+ document.body.classList.toggle('ticks',ticks);
+}
+feedbackSwitch.onclick=()=>{
+ ticks=!ticks;paintTicks();
+ try{localStorage.setItem('lumo.ticks',ticks?'on':'off')}catch{}
+};
+const tvButtons='button[data-key],button[data-do="standby"]';
+function bindTicks(root){
+ if(typeof navigator.vibrate==='function'||!('switch' in document.createElement('input')))return;
+ for(const button of root.querySelectorAll(tvButtons)){
+  if(button.querySelector('.tickTarget'))continue;
+  // A real tap on the label lets WebKit provide its native switch tick.
+  const label=document.createElement('label'),input=document.createElement('input');
+  label.className='tickTarget';label.setAttribute('aria-hidden','true');
+  input.type='checkbox';input.setAttribute('switch','');input.tabIndex=-1;
+  input.addEventListener('click',e=>e.stopPropagation());
+  label.append(input);button.append(label);
+ }
+}
+paintTicks();bindTicks(document);
+document.addEventListener('click',e=>{
+ if(ticks&&e.target.closest(tvButtons)&&typeof navigator.vibrate==='function'){
+  try{navigator.vibrate(7)}catch{}
+ }
+},true);
 function sendKey(k,label){if(!ready()||pending>=4)return;pending++;queue=queue.then(()=>execute('key',k,label||names[k]||k)).catch(e=>toast(e.message)).finally(()=>pending--)}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const {tab,key:k,do:a,light}=b.dataset;

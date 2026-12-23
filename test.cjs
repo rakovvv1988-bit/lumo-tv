@@ -4,7 +4,9 @@ const read=n=>fs.readFileSync(''+n,'utf8');
 const nap=()=>new Promise(r=>setTimeout(r,25));
 async function start(url){
 const d=new JSDOM(read('index.html'),{url,runScripts:'outside-only',pretendToBeVisual:true});
-const w=d.window;w.scrollTo=()=>{};w.addEventListener('error',e=>errors.push(e.message));
+const w=d.window;w.scrollTo=()=>{};
+if(url.startsWith('https'))Object.defineProperty(w.HTMLInputElement.prototype,'switch',{value:false});
+else w.navigator.vibrate=ms=>{w.pulses=(w.pulses||[]).concat(ms)};w.addEventListener('error',e=>errors.push(e.message));
 const p=w.HTMLDialogElement.prototype;p.showModal=function(){this.open=true};p.close=function(){this.open=false};
 w.fetch=async (u,r)=>{
  assert.equal(u,'/api');assert.equal(r.headers['X-Lumo'],'1');let {action,value}=JSON.parse(r.body);log.push([action,value]);
@@ -22,7 +24,7 @@ return {w,el,click:async q=>{assert.ok(el(q),q);el(q).click();await nap()}}
 (async()=>{
  let {w,el,click}=await start('https://rakovvv1988-bit.github.io/lumo-tv/');
  await click('#link');el('#ip').value='example.com';await click('[data-do=open]');assert.ok(el('#feedback').textContent.includes('IPv4'))
- await click('[data-do=demo]');await click('[data-key=VolumeUp]');assert.equal(el('#vol').textContent,'19');await click('[data-do=touch]');assert.ok(!el('#touch').hidden);assert.equal(log.length,0);w.close();
+ await click('[data-do=demo]');await click('[data-key=VolumeUp] .tickTarget');assert.ok(el('[data-key=VolumeUp] input').checked);assert.ok(!el('#palette .tickTarget'));assert.equal(el('#vol').textContent,'19');await click('[data-do=touch]');assert.ok(!el('#touch').hidden);assert.equal(log.length,0);w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/#123456'));assert.ok(el('#link.live'));assert.equal(w.location.hash,'');
  await click('[data-do=pair]');el('#pin').value='4826';await click('[data-do=grant]');assert.ok(paired);
  for(const q of ['[data-key=VolumeUp]','[data-key=Confirm]','[data-tab=light]','[data-light=GAME]','[data-tab=cast]'])await click(q);
@@ -42,5 +44,6 @@ return {w,el,click:async q=>{assert.ok(el(q),q);el(q).click();await nap()}}
  assert.equal(log.filter(x=>x[0]==='login').length,1);await click('#link');await click('[data-do=forget]');w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/'));assert.ok(el('#code'));w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/#join='+'a'.repeat(36)));assert.ok(el('#link.live'));assert.equal(w.location.hash,'');assert.ok(el('#sharing').hidden);w.close();
+ ({w,el,click}=await start('http://192.168.1.15:8787/'));await click('[data-key=VolumeUp]');assert.equal(w.pulses.join(), '7');await click('#intensity');await click('#strength');await click('#level');await click('#haptic');assert.equal(w.localStorage.getItem('lumo.ticks'),'off');await click('[data-key=VolumeDown]');assert.equal(w.pulses.length,1);w.close();
  assert.deepEqual(errors,[]);console.log('PASS',log.map(x=>x[0]).join(' '));
 })().catch(e=>{console.error(e);process.exit(1)})
