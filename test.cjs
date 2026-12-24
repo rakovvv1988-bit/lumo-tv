@@ -37,7 +37,17 @@ return {w,el,click:async q=>{assert.ok(el(q),q);el(q).click();await nap()}}
  const point=x=>({pointerId:1,clientX:x,clientY:0});
  pad.onpointerdown(point(0));assert.equal(el("#paint").value,"#ff0000");pad.onpointermove(point(100));assert.equal(el("#paint").value,"#00ff00");for(let i=1;i<200;i++)pad.onpointermove(point(i));pad.onpointerup(point(200));slide('#intensity',42);await delay(250);
  const colors=log.filter(x=>x[0]==='color');assert.ok(colors.length<=3);assert.equal(colors.at(-1)[1],'#0000ff:42');
- await click('[data-scene=fire]');const packet=log.find(x=>x[0]==='scene')[1];assert.ok(packet.startsWith('fire:75:'));assert.equal(Buffer.from(packet.split(':')[2],'base64').length,34560);assert.ok(packet.length<65000);for(let i=1;i<90;i++)slide('#strength',i);await delay(250);assert.equal(log.filter(x=>x[0]==='strength').at(-1)[1],'89');await click('[data-tab=remote]');await click('[data-do=voice]');assert.equal(w.document.activeElement.id,'text');w.close();
+ await click('[data-scene=fire]');const packet=log.find(x=>x[0]==='scene')[1];assert.ok(packet.startsWith('fire:75:'));assert.equal(Buffer.from(packet.split(':')[2],'base64').length,17280);assert.ok(packet.length<65000);
+ assert.equal(el('#fireTuning').hidden,false);
+ for(let i=1;i<=3;i+=.25)slide('#fireSpeed',i);
+ slide('#fireDepth',100);await delay(450);
+ const loops=log.filter(x=>x[0]==='scene');assert.equal(loops.length,2);
+ assert.equal(Buffer.from(loops.at(-1)[1].split(':')[2],'base64').length,11520);
+ assert.equal(w.localStorage.getItem('lumo.fireSpeed'),'3');
+ slide('#fireSpeed',1);slide('#fireDepth',0);await delay(450);
+ const flat=Buffer.from(log.filter(x=>x[0]==='scene').at(-1)[1].split(':')[2],'base64');
+ assert.equal(flat.length,34560);assert.ok(flat.subarray(96).equals(flat.subarray(0,-96)));
+ for(let i=1;i<90;i++)slide('#strength',i);await delay(250);assert.equal(log.filter(x=>x[0]==='strength').at(-1)[1],'89');await click('[data-tab=remote]');await click('[data-do=voice]');assert.equal(w.document.activeElement.id,'text');w.close();
  ({w,el,click}=await start('http://192.168.1.15:8787/'));assert.ok(el('#link.live'));assert.ok(!el('dialog').open);
  await click('[data-tab=system]');await click('[data-do=invite]');assert.ok(el('#shareQR path'));el('dialog').close();el('dialog').dispatchEvent(new w.Event('close'));await nap();assert.ok(log.find(x=>x[0]==='cancel'));
  w.confirm=()=>true;await click('[data-do=revoke]');assert.ok(log.find(x=>x[0]==='revoke'));

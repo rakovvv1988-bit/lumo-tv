@@ -1,5 +1,5 @@
 'use strict';
-const MOBILE=701;
+const MOBILE=702;
 let touched=false;
 for(const event of ['pointerdown','keydown','input'])document.addEventListener(event,()=>{touched=true},{capture:true});
 const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)];
@@ -137,20 +137,42 @@ window.addEventListener('message',async e=>{
  try{if(e.data?.offer){await rpc('offer',e.data.offer);for(let n=0;n<40;n++){await new Promise(r=>setTimeout(r,500));const v=await rpc('answer');if(v.answer){e.source.postMessage(v,e.origin);return}}throw Error('Открой Lumo на телевизоре и повтори.')}
  if(e.data?.stop)await rpc('stop')}catch(err){e.source.postMessage({error:err.message},e.origin)}
 });
-// The phone prepares one seamless 30-second loop. The TV interpolates it offline.
+const speed=$('#fireSpeed'),depth=$('#fireDepth');
+let fireTimer;
+function fireLabels(){
+ $('#speedText').textContent=speed.value.replace('.',',')+'×';
+ $('#depthText').textContent=depth.value+'%';
+}
+for(const slider of [speed,depth]){
+ const key='lumo.'+slider.id;
+ try{const saved=localStorage.getItem(key);if(saved!==null)slider.value=saved}catch{}
+ slider.oninput=()=>{
+  fireLabels();
+  try{localStorage.setItem(key,slider.value)}catch{}
+  clearTimeout(fireTimer);
+  // APK 0.7 restarts the loop on replacement. Send only the settled settings.
+  if(activeScene==='fire'&&live&&!demo)fireTimer=setTimeout(()=>{
+   if(activeScene==='fire'&&live&&!demo)enqueue('scene',scenePayload('fire',$('#strength').value));
+  },270);
+ };
+}
+fireLabels();
+// Preserve full cycles at 12 samples per second, with TV-side interpolation.
 function scenePayload(k,level){
  if(k!=='fire'||!info.mobile)return k+':'+level;
  let bytes='';
  const {sin,cos,PI,round}=Math;
- for(let f=0;f<360;f++){
-  const t=2*PI*f/360;
+ const frames=round(360/Number(speed.value)),contrast=Number(depth.value)/50;
+ for(let f=0;f<frames;f++){
+  const t=2*PI*f/frames;
   for(let i=0;i<32;i++){
    const p=i/31,h=Math.min(1,4*p,4*(1-p)),x=2*p-.5;
    const rise=t-.20*h,d=x+.055*sin(8*t+3*x)+.025*sin(12*t-4*x);
    const bed=.5+.5*cos(3.1*(x-.5));
    const large=.5+.27*sin(12*rise+5.1*d)+.23*cos(16*rise-6.7*d);
    const tip=.5+.32*sin(25*rise+12*d)+.18*cos(35*rise-16*d);
-   const heat=.16*bed+.61*large+.23*tip,g=(.39+.61*h*(2-h))*(.71+.29*heat);
+   const change=.61*(large-.5)+.23*(tip-.5);
+   const heat=.16*bed+.42+change*contrast/(1+Math.max(0,contrast-1)*Math.abs(change)/.42),g=(.39+.61*h*(2-h))*(.71+.29*heat);
    bytes+=String.fromCharCode(round(255*g),round((36+(.38+.62*h)*(106*heat+77*heat*heat))*g),round((3+35*heat**3)*g));
   }
  }
@@ -162,6 +184,8 @@ let activeScene='',readVersion=0;
 function resetLevel(){readVersion++;$('#level').disabled=true;$('#actual').textContent='—';$('#levelNote').textContent='Нажми «Узнать яркость» для текущего режима.'}
 function sceneView(kind){
  activeScene=kind;
+ $('#fireTuning').hidden=kind!=='fire'||(!demo&&!info.mobile);
+ if(kind!=='fire')clearTimeout(fireTimer);
  $('#sceneNote').textContent=info.fault||(kind?(demo?'Демо · ':'Сцена · ')+scenes[kind]+(kind==='fire'&&live&&info.rate?' · '+info.rate+' команд/с':''):'Выбери переливы для трёх сторон ТВ.');
  all('[data-scene]').forEach(x=>x.setAttribute('aria-pressed',String(kind===x.dataset.scene)));
  if(live&&kind&&document.activeElement!==$('#strength')){$('#strength').value=info.strength;$('#spct').textContent=info.strength+'%'}
@@ -222,10 +246,11 @@ async function drain(){
  finally{inflight=false;drain()}
 }
 async function switchMode(){
- clearTimeout(dim);waiting=[];edit++;readVersion++;
+ clearTimeout(fireTimer);clearTimeout(dim);waiting=[];edit++;readVersion++;
  while(inflight)await new Promise(r=>setTimeout(r,25));
 }
 function choose(){
+ clearTimeout(fireTimer);waiting=waiting.filter(q=>q.action!=='scene');
  preview();
  if(!live&&!demo){$('#liveNote').textContent='Предпросмотр · подключи ТВ для передачи';return}
  if(demo){sceneView('');$('#liveNote').textContent='Демо · предпросмотр';return}

@@ -28,7 +28,14 @@
 <div id="tv"><div></div></div>
 <div class="grid" id="styles"></div>
 <div class="card"><h2>Яркость Ambilight</h2><label for="level">Текущий режим <output id="actual">—</output></label><input id="level" type="range" min="0" max="100" step="1" disabled><p id="levelNote">Считай значение с ТВ. Режим останется прежним.</p><button class="secondary" data-do="readLevel">Узнать яркость</button></div>
-<div class="card"><h2>Сцены</h2><p id="sceneNote">Выбери переливы для трёх сторон ТВ.</p><div class="grid" id="scenes"></div><label for="strength">Яркость сцены <output id="spct">75%</output></label><input id="strength" type="range" min="1" max="100" value="75"><button class="secondary" data-light="STANDARD">Остановить и вернуть видео</button></div>
+<div class="card"><h2>Сцены</h2><p id="sceneNote">Выбери переливы для трёх сторон ТВ.</p><div class="grid" id="scenes"></div><div id="fireTuning" hidden>
+<label for="fireSpeed">Скорость пламени <output id="speedText">2×</output></label>
+<input id="fireSpeed" type="range" min="1" max="3" step="0.25" value="2">
+<div class="fireEnds"><small>Очень медленно</small><small>Быстро</small></div>
+<label for="fireDepth">Интенсивность <output id="depthText">65%</output></label>
+<input id="fireDepth" type="range" min="0" max="100" value="65">
+<div class="fireEnds"><small>Ровное свечение</small><small>Яркие всполохи</small></div>
+</div><label for="strength">Яркость сцены <output id="spct">75%</output></label><input id="strength" type="range" min="1" max="100" value="75"><button class="secondary" data-light="STANDARD">Остановить и вернуть видео</button></div>
 <div class="card"><div class="paletteHead"><h2>Свой цвет</h2><output id="hex"></output><span id="sample"></span></div>
 <input type="hidden" id="paint" value="#42d2f6">
 <div id="palette" tabindex="0" role="group" aria-label="Оттенок по горизонтали, насыщенность по вертикали. Перемещай указатель пальцем или стрелками."><span id="cursor"></span></div>

@@ -69,3 +69,9 @@ button[data-key],button[data-do=standby]{position:relative}
 .tickTarget{display:none;position:absolute;inset:0;margin:0;padding:0;opacity:0;border-radius:inherit;touch-action:manipulation}
 .ticks .tickTarget{display:block}
 .tickTarget input{position:absolute;width:1px;height:1px;pointer-events:none}
+
+#fireTuning{margin:20px 0;padding:4px 0 18px;border-block:1px solid #ffffff18}
+.fireEnds{display:flex;justify-content:space-between;gap:6px;margin-top:-5px}
+.fireEnds small{color:#b6bdd0;font-size:12px;letter-spacing:0;text-transform:none}
+#fireTuning input{accent-color:#ffae72}
+#fireTuning output{color:#ffbd8b}
